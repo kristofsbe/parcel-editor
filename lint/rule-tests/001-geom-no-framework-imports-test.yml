@@ -1,0 +1,26 @@
+id: 001-geom-no-framework-imports
+valid:
+  - import proj4 from 'proj4';
+  - import { area } from './area.ts';
+  - import type { Ring } from '../types.ts';
+  - export { cut } from './cut.ts';
+  - export * from './split-plan.ts';
+  - const mod = await import('./lazy.ts');
+  - const doc = parcel.document;
+invalid:
+  - import { useState } from 'react';
+  - import { createRoot } from 'react-dom/client';
+  - import maplibregl from 'maplibre-gl';
+  - import { TerraDraw } from 'terra-draw';
+  - import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';
+  - import { createRouter } from '@tanstack/react-router';
+  - import type { FC } from 'react';
+  - import { readFileSync } from 'node:fs';
+  - export { useState } from 'react';
+  - export * from '@tanstack/react-start';
+  - const m = await import('maplibre-gl');
+  - const r = require('react');
+  - type Map = import('maplibre-gl').Map;
+  - const el = document.getElementById('map');
+  - const w = window.innerWidth;
+  - const g = globalThis.navigator;

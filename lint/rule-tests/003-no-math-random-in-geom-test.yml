@@ -1,0 +1,14 @@
+id: 003-no-math-random-in-geom
+valid:
+  - const next = rng.next();
+  - const t = new Date(timestamp);
+  - const r = random(seed);
+  - const m = Math.max(a, b);
+invalid:
+  - const r = Math.random();
+  - const pick = Math.random;
+  - const t = Date.now();
+  - const t = performance.now();
+  - const id = crypto.randomUUID();
+  - crypto.getRandomValues(buf);
+  - const now = new Date();

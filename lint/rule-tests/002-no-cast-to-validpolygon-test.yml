@@ -1,0 +1,13 @@
+id: 002-no-cast-to-validpolygon
+valid:
+  - const result = validate(ring);
+  - 'function f(p: ValidPolygon): number { return area(p); }'
+  - const p = ring as Ring;
+  - const x = ValidPolygon as unknown;
+  - 'const ok: ValidPolygon[] = [];'
+invalid:
+  - const p = ring as ValidPolygon;
+  - const p = ring as unknown as ValidPolygon;
+  - const p = ring as geom.ValidPolygon;
+  - const p = <ValidPolygon>ring;
+  - const p = <geom.ValidPolygon>ring;

@@ -1,0 +1,174 @@
+id: 001-geom-no-framework-imports
+snapshots:
+  const el = document.getElementById('map');:
+    labels:
+    - source: document
+      style: primary
+      start: 11
+      end: 19
+  const g = globalThis.navigator;:
+    labels:
+    - source: globalThis
+      style: primary
+      start: 10
+      end: 20
+  const m = await import('maplibre-gl');:
+    labels:
+    - source: import('maplibre-gl')
+      style: primary
+      start: 16
+      end: 37
+    - source: import
+      style: secondary
+      start: 16
+      end: 22
+    - source: "'maplibre-gl'"
+      style: secondary
+      start: 23
+      end: 36
+    - source: "'maplibre-gl'"
+      style: secondary
+      start: 23
+      end: 36
+  const r = require('react');:
+    labels:
+    - source: require('react')
+      style: primary
+      start: 10
+      end: 26
+    - source: require
+      style: secondary
+      start: 10
+      end: 17
+    - source: "'react'"
+      style: secondary
+      start: 18
+      end: 25
+    - source: "'react'"
+      style: secondary
+      start: 18
+      end: 25
+  const w = window.innerWidth;:
+    labels:
+    - source: window
+      style: primary
+      start: 10
+      end: 16
+  export * from '@tanstack/react-start';:
+    labels:
+    - source: export * from '@tanstack/react-start';
+      style: primary
+      start: 0
+      end: 38
+    - source: "'@tanstack/react-start'"
+      style: secondary
+      start: 14
+      end: 37
+  "export { useState } from 'react';":
+    labels:
+    - source: export { useState } from 'react';
+      style: primary
+      start: 0
+      end: 33
+    - source: "'react'"
+      style: secondary
+      start: 25
+      end: 32
+  import maplibregl from 'maplibre-gl';:
+    labels:
+    - source: import maplibregl from 'maplibre-gl';
+      style: primary
+      start: 0
+      end: 37
+    - source: "'maplibre-gl'"
+      style: secondary
+      start: 23
+      end: 36
+  "import type { FC } from 'react';":
+    labels:
+    - source: import type { FC } from 'react';
+      style: primary
+      start: 0
+      end: 32
+    - source: "'react'"
+      style: secondary
+      start: 24
+      end: 31
+  "import { TerraDraw } from 'terra-draw';":
+    labels:
+    - source: import { TerraDraw } from 'terra-draw';
+      style: primary
+      start: 0
+      end: 39
+    - source: "'terra-draw'"
+      style: secondary
+      start: 26
+      end: 38
+  "import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';":
+    labels:
+    - source: import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';
+      style: primary
+      start: 0
+      end: 76
+    - source: "'terra-draw-maplibre-gl-adapter'"
+      style: secondary
+      start: 43
+      end: 75
+  "import { createRoot } from 'react-dom/client';":
+    labels:
+    - source: import { createRoot } from 'react-dom/client';
+      style: primary
+      start: 0
+      end: 46
+    - source: "'react-dom/client'"
+      style: secondary
+      start: 27
+      end: 45
+  "import { createRouter } from '@tanstack/react-router';":
+    labels:
+    - source: import { createRouter } from '@tanstack/react-router';
+      style: primary
+      start: 0
+      end: 54
+    - source: "'@tanstack/react-router'"
+      style: secondary
+      start: 29
+      end: 53
+  "import { readFileSync } from 'node:fs';":
+    labels:
+    - source: import { readFileSync } from 'node:fs';
+      style: primary
+      start: 0
+      end: 39
+    - source: "'node:fs'"
+      style: secondary
+      start: 29
+      end: 38
+  "import { useState } from 'react';":
+    labels:
+    - source: import { useState } from 'react';
+      style: primary
+      start: 0
+      end: 33
+    - source: "'react'"
+      style: secondary
+      start: 25
+      end: 32
+  type Map = import('maplibre-gl').Map;:
+    labels:
+    - source: import('maplibre-gl')
+      style: primary
+      start: 11
+      end: 32
+    - source: import
+      style: secondary
+      start: 11
+      end: 17
+    - source: "'maplibre-gl'"
+      style: secondary
+      start: 18
+      end: 31
+    - source: "'maplibre-gl'"
+      style: secondary
+      start: 18
+      end: 31

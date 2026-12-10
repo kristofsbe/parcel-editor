@@ -1,0 +1,44 @@
+id: 003-no-math-random-in-geom
+snapshots:
+  const id = crypto.randomUUID();:
+    labels:
+    - source: crypto.randomUUID
+      style: primary
+      start: 11
+      end: 28
+  const now = new Date();:
+    labels:
+    - source: new Date()
+      style: primary
+      start: 12
+      end: 22
+  const pick = Math.random;:
+    labels:
+    - source: Math.random
+      style: primary
+      start: 13
+      end: 24
+  const r = Math.random();:
+    labels:
+    - source: Math.random
+      style: primary
+      start: 10
+      end: 21
+  const t = Date.now();:
+    labels:
+    - source: Date.now
+      style: primary
+      start: 10
+      end: 18
+  const t = performance.now();:
+    labels:
+    - source: performance.now
+      style: primary
+      start: 10
+      end: 25
+  crypto.getRandomValues(buf);:
+    labels:
+    - source: crypto.getRandomValues
+      style: primary
+      start: 0
+      end: 22

@@ -1,0 +1,20 @@
+# Pure code must give the same output for the same input and seed.
+id: 003-no-math-random-in-geom
+language: TypeScript
+severity: error
+message: >-
+  parcel-geom must be deterministic: do not read randomness or the clock. Take
+  a seed, a random source or a timestamp as a parameter instead.
+note: >-
+  Cause: Math.random, Date.now and similar calls make results differ between
+  runs, so property tests and proof seeds no longer replay.
+files:
+  - packages/parcel-geom/src/**
+rule:
+  any:
+    - pattern: Math.random
+    - pattern: Date.now
+    - pattern: performance.now
+    - pattern: crypto.getRandomValues
+    - pattern: crypto.randomUUID
+    - pattern: new Date()

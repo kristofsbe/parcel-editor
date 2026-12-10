@@ -1,0 +1,52 @@
+# ValidPolygon is a branded type; only validate() may create one.
+id: 002-no-cast-to-validpolygon
+language: TypeScript
+severity: error
+message: >-
+  Do not cast to ValidPolygon. Call validate() from parcel-geom and handle its
+  failure result instead.
+note: >-
+  Cause: a cast skips validation, so an invalid or self-intersecting polygon
+  could reach the editor value.
+ignores:
+  - packages/parcel-geom/src/validate.ts
+  - lint/canaries/**
+rule:
+  any:
+    - kind: as_expression
+      has:
+        any:
+          - kind: type_identifier
+            regex: ^ValidPolygon$
+          - kind: nested_type_identifier
+            regex: \.ValidPolygon$
+    - kind: type_assertion
+      has:
+        kind: type_arguments
+        has:
+          any:
+            - kind: type_identifier
+              regex: ^ValidPolygon$
+            - kind: nested_type_identifier
+              regex: \.ValidPolygon$
+---
+# Same rule for .tsx files (React components).
+id: 002-no-cast-to-validpolygon-tsx
+language: Tsx
+severity: error
+message: >-
+  Do not cast to ValidPolygon. Call validate() from parcel-geom and handle its
+  failure result instead.
+note: >-
+  Cause: a cast skips validation, so an invalid or self-intersecting polygon
+  could reach the editor value.
+ignores:
+  - lint/canaries/**
+rule:
+  kind: as_expression
+  has:
+    any:
+      - kind: type_identifier
+        regex: ^ValidPolygon$
+      - kind: nested_type_identifier
+        regex: \.ValidPolygon$

@@ -1,0 +1,55 @@
+# parcel-geom is pure: no framework, DOM or I/O code.
+id: 001-geom-no-framework-imports
+language: TypeScript
+severity: error
+message: >-
+  parcel-geom may import only 'proj4' and relative modules, and may not use
+  document, window or globalThis. Move this code to packages/parcel-editor or
+  apps/demo and pass plain data into parcel-geom.
+note: >-
+  Cause: pure geometry imported a UI, map or runtime module, which ties the
+  domain to a framework and makes it untestable in isolation.
+files:
+  - packages/parcel-geom/src/**
+rule:
+  any:
+    # import ... from 'x'; export ... from 'x'
+    - all:
+        - any:
+            - kind: import_statement
+            - kind: export_statement
+        - has:
+            field: source
+            kind: string
+            not:
+              regex: ^['"](\.{1,2}/.*|proj4)['"]$
+    # import('x'), require('x'), import('x').T in type positions
+    - all:
+        - kind: call_expression
+        - has:
+            field: function
+            regex: ^(import|require)$
+        - has:
+            field: arguments
+            has:
+              kind: string
+              not:
+                regex: ^['"](\.{1,2}/.*|proj4)['"]$
+    # DOM globals
+    - kind: identifier
+      regex: ^(document|window|globalThis)$
+---
+# A .tsx file would escape the TypeScript-only rules above.
+id: 001-geom-no-tsx
+language: Tsx
+severity: error
+message: >-
+  parcel-geom has no JSX: rename this file to .ts or move it to
+  packages/parcel-editor.
+note: >-
+  Cause: a .tsx file in parcel-geom is parsed as TSX, so the TypeScript-only
+  structure rules would not check it.
+files:
+  - packages/parcel-geom/src/**
+rule:
+  kind: program
