@@ -1,0 +1,12 @@
+packages:
+  - packages/*
+  - apps/*
+
+# Vite+ manages Node.js and pnpm; keep pnpm from doing the same.
+runtimeOnFail: ignore
+pmOnFail: ignore
+
+allowBuilds:
+  '@ast-grep/cli': true
+minimumReleaseAgeExclude:
+  - '@types/node@26.6.12'

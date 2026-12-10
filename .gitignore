@@ -1,0 +1,14 @@
+node_modules/
+dist/
+*.tgz
+*.tsbuildinfo
+.DS_Store
+
+# local tool downloads (gitleaks)
+.cache/
+
+# proof runner output
+proof/out/
+
+# local agent worktrees and settings
+.claude/
