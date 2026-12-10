@@ -1,0 +1,50 @@
+{
+  "$comment": "Each case copies a canary source into a scratch tree at placeAt, runs ast-grep scan with the real sgconfig.yml and lint/rules, and requires exactly the expected rule ids. Cases with an empty expect list prove the file-glob scoping.",
+  "cases": [
+    {
+      "source": "001-framework-import.ts",
+      "placeAt": "packages/parcel-geom/src/canary.ts",
+      "expect": ["001-geom-no-framework-imports"]
+    },
+    {
+      "source": "001-framework-import.ts",
+      "placeAt": "packages/parcel-editor/src/canary.ts",
+      "expect": []
+    },
+    {
+      "source": "001-geom-tsx.tsx",
+      "placeAt": "packages/parcel-geom/src/canary.tsx",
+      "expect": ["001-geom-no-tsx"]
+    },
+    {
+      "source": "002-cast.ts",
+      "placeAt": "packages/parcel-editor/src/canary.ts",
+      "expect": ["002-no-cast-to-validpolygon"]
+    },
+    {
+      "source": "002-cast.ts",
+      "placeAt": "packages/parcel-geom/src/validate.ts",
+      "expect": []
+    },
+    {
+      "source": "002-cast.ts",
+      "placeAt": "lint/canaries/002-cast.ts",
+      "expect": []
+    },
+    {
+      "source": "002-cast.tsx",
+      "placeAt": "apps/demo/src/canary.tsx",
+      "expect": ["002-no-cast-to-validpolygon-tsx"]
+    },
+    {
+      "source": "003-random.ts",
+      "placeAt": "packages/parcel-geom/src/canary.ts",
+      "expect": ["003-no-math-random-in-geom"]
+    },
+    {
+      "source": "003-random.ts",
+      "placeAt": "proof/canary.ts",
+      "expect": []
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+id: 001-geom-no-tsx
+valid: []
+invalid:
+  - export const label = 'parcel';
+  - const el = <span>parcel</span>;

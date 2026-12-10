@@ -1,0 +1,32 @@
+id: 002-no-cast-to-validpolygon-tsx
+snapshots:
+  "const el = <Parcel value={ring as unknown as ValidPolygon} />;":
+    labels:
+    - source: ring as unknown as ValidPolygon
+      style: primary
+      start: 26
+      end: 57
+    - source: ValidPolygon
+      style: secondary
+      start: 45
+      end: 57
+  const p = ring as ValidPolygon;:
+    labels:
+    - source: ring as ValidPolygon
+      style: primary
+      start: 10
+      end: 30
+    - source: ValidPolygon
+      style: secondary
+      start: 18
+      end: 30
+  const p = ring as geom.ValidPolygon;:
+    labels:
+    - source: ring as geom.ValidPolygon
+      style: primary
+      start: 10
+      end: 35
+    - source: geom.ValidPolygon
+      style: secondary
+      start: 18
+      end: 35

@@ -1,0 +1,20 @@
+{
+  "name": "parcel-editor-workspace",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "verify": "vp check && tsc -b && vp test && ast-grep scan && ast-grep test && node scripts/lint-canaries.ts && node scripts/tools/gitleaks.ts",
+    "proof": "node proof/run.ts"
+  },
+  "devDependencies": {
+    "@ast-grep/cli": "0.51.3",
+    "@types/node": "26.6.12",
+    "typescript": "7.0.2",
+    "vite-plus": "1.10.0"
+  },
+  "engines": {
+    "node": "^26.15.0"
+  },
+  "packageManager": "pnpm@12.28.0"
+}

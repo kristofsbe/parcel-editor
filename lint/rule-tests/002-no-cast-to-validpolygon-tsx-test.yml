@@ -1,0 +1,8 @@
+id: 002-no-cast-to-validpolygon-tsx
+valid:
+  - const result = validate(ring);
+  - const el = <Parcel value={result.polygon} />;
+invalid:
+  - const p = ring as ValidPolygon;
+  - const el = <Parcel value={ring as unknown as ValidPolygon} />;
+  - const p = ring as geom.ValidPolygon;

@@ -1,0 +1,5 @@
+ruleDirs:
+  - lint/rules
+testConfigs:
+  - testDir: lint/rule-tests
+    snapshotDir: __snapshots__

@@ -1,0 +1,87 @@
+// Shared types and pure helpers for the proof runner and its scenarios.
+// Plain Node 26 type stripping: no enums, no namespaces, no path aliases.
+
+export interface Assertion {
+  name: string;
+  pass: boolean;
+  detail: string;
+}
+
+export interface ScenarioContext {
+  /** Seed for every random choice the scenario makes. */
+  seed: number;
+  /** Absolute path of proof/out/<sha>/<scenario>/<seed>/ for artifacts. */
+  outDir: string;
+}
+
+export type Scenario = (context: ScenarioContext) => Promise<Assertion[]>;
+
+export interface Summary {
+  sha: string;
+  dirty: boolean;
+  scenario: string;
+  seed: number;
+  startedAt: string;
+  finishedAt: string;
+  timings: { loadMs: number; runMs: number; totalMs: number };
+  versions: { node: string; vitePlus: string };
+  assertions: Assertion[];
+  pass: boolean;
+}
+
+export type ParsedArgs =
+  | { ok: true; scenario: string; seed: number | undefined }
+  | { ok: false; error: string };
+
+export const USAGE = 'usage: vp run proof <scenario|all> [--seed N]';
+
+const MAX_SEED = 2 ** 32 - 1;
+
+export function parseSeed(text: string): number | undefined {
+  if (!/^\d+$/.test(text)) return undefined;
+  const value = Number(text);
+  return Number.isSafeInteger(value) && value <= MAX_SEED ? value : undefined;
+}
+
+export function parseArgs(argv: readonly string[]): ParsedArgs {
+  let scenario: string | undefined;
+  let seed: number | undefined;
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i] ?? '';
+    if (arg === '--seed' || arg.startsWith('--seed=')) {
+      const text = arg === '--seed' ? argv[++i] : arg.slice('--seed='.length);
+      const value = text === undefined ? undefined : parseSeed(text);
+      if (value === undefined) {
+        return { ok: false, error: `--seed needs an integer from 0 to ${MAX_SEED}` };
+      }
+      seed = value;
+    } else if (arg.startsWith('-')) {
+      return { ok: false, error: `unknown option ${arg}` };
+    } else if (scenario === undefined) {
+      scenario = arg;
+    } else {
+      return { ok: false, error: `unexpected argument ${arg}` };
+    }
+  }
+  if (scenario === undefined) return { ok: false, error: 'missing scenario name' };
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(scenario)) {
+    return { ok: false, error: `invalid scenario name ${scenario}` };
+  }
+  return { ok: true, scenario, seed };
+}
+
+/** mulberry32: small, fast, seedable PRNG returning floats in [0, 1). */
+export function mulberry32(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function check(name: string, pass: boolean, detail: string): Assertion {
+  return { name, pass, detail };
+}

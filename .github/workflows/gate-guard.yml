@@ -1,0 +1,71 @@
+name: gate-guard
+
+# Runs the base-branch copy of this file, so a PR cannot weaken its own guard.
+# It never checks out or runs PR code: it only reads the PR file list and labels.
+on: # zizmor: ignore[dangerous-triggers] no checkout, no PR code, read-only token
+  pull_request_target:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: gate-guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  gate-guard:
+    name: gate-guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require the gate-change label for gate files
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const LABEL = 'gate-change';
+            const PREFIXES = [
+              '.github/',
+              'lint/',
+              'proof/scenarios/',
+              'sgconfig.yml',
+            ];
+            const THRESHOLDS = [
+              /(^|\/)stryker\.config\.[^/]+$/,
+              /(^|\/)thresholds[^/]*\.json$/,
+            ];
+            const isGate = (path) =>
+              PREFIXES.some((p) => path.startsWith(p)) || THRESHOLDS.some((re) => re.test(path));
+
+            const pr = context.payload.pull_request;
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: pr.number,
+              per_page: 100,
+            });
+            // The API lists at most 3000 files; fail closed if the list is cut short.
+            const truncated = files.length < pr.changed_files;
+            const paths = files.flatMap((f) => [f.filename, f.previous_filename].filter(Boolean));
+            const gated = [...new Set(paths.filter(isGate))].sort();
+            const labels = pr.labels.map((l) => l.name);
+
+            core.summary.addHeading('gate-guard', 3);
+            if (gated.length === 0 && !truncated) {
+              core.summary.addRaw('No gate files changed.');
+              await core.summary.write();
+              return;
+            }
+            core.summary.addList(gated.length > 0 ? gated : ['(file list truncated)']);
+            if (labels.includes(LABEL)) {
+              core.summary.addRaw(`Gate files changed; allowed by the ${LABEL} label.`);
+              await core.summary.write();
+              return;
+            }
+            await core.summary.write();
+            core.setFailed(
+              `This PR changes gate files without the ${LABEL} label:\n` +
+                (truncated ? '(file list truncated)\n' : '') +
+                gated.join('\n'),
+            );

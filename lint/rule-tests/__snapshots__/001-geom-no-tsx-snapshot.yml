@@ -1,0 +1,14 @@
+id: 001-geom-no-tsx
+snapshots:
+  const el = <span>parcel</span>;:
+    labels:
+    - source: const el = <span>parcel</span>;
+      style: primary
+      start: 0
+      end: 31
+  export const label = 'parcel';:
+    labels:
+    - source: export const label = 'parcel';
+      style: primary
+      start: 0
+      end: 30
