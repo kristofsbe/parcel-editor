@@ -7,9 +7,11 @@
     // nodenext cannot follow; the package is bundled by Vite anyway.
     "module": "preserve",
     "moduleResolution": "bundler",
+    // Resolve @kristofsbe/parcel-geom to its TypeScript source (no build step in dev).
+    "customConditions": ["@kristofsbe/source"],
     "jsx": "react-jsx",
     "types": ["vite-plus/client", "vite-plus/test/browser-playwright"],
     "tsBuildInfoFile": "node_modules/.cache/tsbuildinfo/parcel-editor.tsbuildinfo"
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "vite.config.ts"]
+  "include": ["src/**/*.ts", "src/**/*.tsx", "vite.config.ts", "vitest.unit.config.ts"]
 }

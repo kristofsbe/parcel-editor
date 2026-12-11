@@ -1,0 +1,228 @@
+id: 004-editor-state-pure
+snapshots:
+  const el = document.getElementById('map');:
+    labels:
+    - source: document
+      style: primary
+      start: 11
+      end: 19
+  const env = process.env;:
+    labels:
+    - source: process
+      style: primary
+      start: 12
+      end: 19
+  "const id = `p${Math.random()}`;":
+    labels:
+    - source: Math.random
+      style: primary
+      start: 15
+      end: 26
+  const id = crypto.randomUUID();:
+    labels:
+    - source: crypto.randomUUID
+      style: primary
+      start: 11
+      end: 28
+  const m = await import('maplibre-gl');:
+    labels:
+    - source: import('maplibre-gl')
+      style: primary
+      start: 16
+      end: 37
+    - source: import
+      style: secondary
+      start: 16
+      end: 22
+  const mod = await import(name);:
+    labels:
+    - source: import(name)
+      style: primary
+      start: 18
+      end: 30
+    - source: import
+      style: secondary
+      start: 18
+      end: 24
+  const now = new Date();:
+    labels:
+    - source: new Date()
+      style: primary
+      start: 12
+      end: 22
+  const r = require('react');:
+    labels:
+    - source: require('react')
+      style: primary
+      start: 10
+      end: 26
+    - source: require
+      style: secondary
+      start: 10
+      end: 17
+  const t = Date.now();:
+    labels:
+    - source: Date.now
+      style: primary
+      start: 10
+      end: 18
+  const t = performance.now();:
+    labels:
+    - source: performance.now
+      style: primary
+      start: 10
+      end: 25
+  "const then = new Date(2026, 0, 1);":
+    labels:
+    - source: new Date(2026, 0, 1)
+      style: primary
+      start: 13
+      end: 33
+  const v = localStorage.getItem('k');:
+    labels:
+    - source: localStorage
+      style: primary
+      start: 10
+      end: 22
+  const w = window.innerWidth;:
+    labels:
+    - source: window
+      style: primary
+      start: 10
+      end: 16
+  export * from 'maplibre-gl';:
+    labels:
+    - source: export * from 'maplibre-gl';
+      style: primary
+      start: 0
+      end: 28
+    - source: "'maplibre-gl'"
+      style: secondary
+      start: 14
+      end: 27
+  "export { useReducer } from 'react';":
+    labels:
+    - source: export { useReducer } from 'react';
+      style: primary
+      start: 0
+      end: 35
+    - source: "'react'"
+      style: secondary
+      start: 27
+      end: 34
+  import 'fs';:
+    labels:
+    - source: import 'fs';
+      style: primary
+      start: 0
+      end: 12
+    - source: "'fs'"
+      style: secondary
+      start: 7
+      end: 11
+  import fc from 'fast-check';:
+    labels:
+    - source: import fc from 'fast-check';
+      style: primary
+      start: 0
+      end: 28
+    - source: "'fast-check'"
+      style: secondary
+      start: 15
+      end: 27
+  import fs = require('fs');:
+    labels:
+    - source: fs = require('fs')
+      style: primary
+      start: 7
+      end: 25
+    - source: "'fs'"
+      style: secondary
+      start: 20
+      end: 24
+  import maplibregl from 'maplibre-gl';:
+    labels:
+    - source: import maplibregl from 'maplibre-gl';
+      style: primary
+      start: 0
+      end: 37
+    - source: "'maplibre-gl'"
+      style: secondary
+      start: 23
+      end: 36
+  "import type { FC } from 'react';":
+    labels:
+    - source: import type { FC } from 'react';
+      style: primary
+      start: 0
+      end: 32
+    - source: "'react'"
+      style: secondary
+      start: 24
+      end: 31
+  "import { TerraDraw } from 'terra-draw';":
+    labels:
+    - source: import { TerraDraw } from 'terra-draw';
+      style: primary
+      start: 0
+      end: 39
+    - source: "'terra-draw'"
+      style: secondary
+      start: 26
+      end: 38
+  "import { area2 } from '@kristofsbe/parcel-geom/src/area.ts';":
+    labels:
+    - source: import { area2 } from '@kristofsbe/parcel-geom/src/area.ts';
+      style: primary
+      start: 0
+      end: 60
+    - source: "'@kristofsbe/parcel-geom/src/area.ts'"
+      style: secondary
+      start: 22
+      end: 59
+  "import { createRoot } from 'react-dom/client';":
+    labels:
+    - source: import { createRoot } from 'react-dom/client';
+      style: primary
+      start: 0
+      end: 46
+    - source: "'react-dom/client'"
+      style: secondary
+      start: 27
+      end: 45
+  "import { readFileSync } from 'node:fs';":
+    labels:
+    - source: import { readFileSync } from 'node:fs';
+      style: primary
+      start: 0
+      end: 39
+    - source: "'node:fs'"
+      style: secondary
+      start: 29
+      end: 38
+  "import { useState } from 'react';":
+    labels:
+    - source: import { useState } from 'react';
+      style: primary
+      start: 0
+      end: 33
+    - source: "'react'"
+      style: secondary
+      start: 25
+      end: 32
+  "setTimeout(tick, 0);":
+    labels:
+    - source: setTimeout
+      style: primary
+      start: 0
+      end: 10
+  type Map = import('maplibre-gl').Map;:
+    labels:
+    - source: import('maplibre-gl')
+      style: primary
+      start: 11
+      end: 32
+    - source: import
+      style: secondary
+      start: 11
+      end: 17

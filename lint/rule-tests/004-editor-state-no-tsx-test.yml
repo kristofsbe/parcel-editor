@@ -1,0 +1,5 @@
+id: 004-editor-state-no-tsx
+valid: []
+invalid:
+  - export const label = 'parcel';
+  - const el = <span>parcel</span>;
