@@ -39,6 +39,43 @@ The repo needs one entry point for static checks, tests, structure rules, secret
 - `gate-guard` runs the base-branch copy of its workflow, so it first runs on PRs opened after it is merged.
 - Updating a rule message changes its snapshot: run `ast-grep test -U` and commit the snapshot with the rule.
 
+## Spike 6: TanStack Start on Cloudflare Workers with `cf`
+
+- Date: 2026-12-11
+- Status: pass
+
+### Context
+
+The live demo runs TanStack Start with server rendering on Cloudflare Workers (Free plan: 10 ms CPU per request, 25 MiB per static file), deployed with the `cf` CLI rather than Wrangler. The spike checks the build, the deploy, a direct load of a deep route, the MapLibre web worker and a style that needs no network.
+
+### Setup
+
+- A throwaway app outside this repo: TanStack Start 1.170.1, TanStack Router 1.171.0, React 19.3.1, Vite 8.4.2, MapLibre GL JS 6.22.0, `cf` 1.1.0, `@cloudflare/vite-plugin` 2.0.
+- `cf init .` detected TanStack Start. It added `@cloudflare/vite-plugin` and `cloudflare.config.ts` (entrypoint `@tanstack/react-start/server-entry`) and appended `cloudflare({ viteEnvironment: { name: "ssr" } })` to the Vite plugins. Wrangler is not installed. `.cloudflare/` must be added to `.gitignore` by hand.
+- Routes: `/` and `/parcels/$id`. The loader reports whether it ran on the server or the client.
+- Map: client-only through `<ClientOnly>` and a dynamic `import("maplibre-gl")`. The worker is bundled with `import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url"` and passed to `setWorkerUrl`. `optimizeDeps.exclude: ["maplibre-gl"]`.
+- Offline style: background layer plus one GeoJSON source served from `public/`. No tiles, glyphs or sprites.
+- Check: a Playwright 1.65.2 script (Chromium, SwiftShader WebGL2) against the local workerd preview, the deployed `*.workers.dev` URL and the custom domain.
+
+### Result
+
+| Check                                            | Result                                                                                                                                                |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cf build`                                       | pass. Build Output in `.cloudflare/output/v1/`; the MapLibre worker is a separate static asset                                                        |
+| `cf deploy`                                      | pass. 948 KiB upload (208 KiB gzip), Worker startup 17-23 ms                                                                                          |
+| Custom domain                                    | pass. `domains: ["parcel-editor.kristofs.be"]` in `cloudflare.config.ts` created one DNS record and the certificate; all checks below also pass there |
+| Direct load of `/parcels/p-42`                   | 200, rendered on the server                                                                                                                           |
+| Client navigation, then reload of the deep route | 200, rendered on the server again                                                                                                                     |
+| MapLibre worker                                  | loaded from `/assets/maplibre-gl-worker-*.js`; map reached `idle` with the GeoJSON features                                                           |
+| Offline style                                    | no request left the demo's origin                                                                                                                     |
+| CPU per request (Workers observability)          | warm SSR 2-5 ms; the first two requests after the deploy took 19 and 28 ms. All outcomes `ok`, no CPU-limit (1102) errors                             |
+
+### Decision
+
+- The demo uses TanStack Start SSR on Workers, deployed with `cf deploy` as the Worker `parcel-editor` on `parcel-editor.kristofs.be`. No Wrangler. The spike app holds the hostname until the first real demo deploy replaces it.
+- Keep server rendering light. The map and all geometry run in the browser.
+- Watch for 1102 errors after each deploy. If SSR exceeds the CPU limit, serve the demo routes as prerendered or SPA output instead.
+
 ## Rejected agent changes
 
 Agent changes that a gate or review rejected, with the check that caught them.
