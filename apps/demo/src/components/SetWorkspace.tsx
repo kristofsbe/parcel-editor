@@ -3,30 +3,50 @@
  * draft for reload recovery, guards unsaved changes and saves through the
  * ParcelStore port. Loaded on demand, never rendered on the server.
  */
-import type { ParcelEditorValue, ParcelEditorValueInput } from '@kristofsbe/parcel-editor';
+import type {
+  Basemap,
+  ParcelEditorHandle,
+  ParcelEditorValue,
+  ParcelEditorValueInput,
+} from '@kristofsbe/parcel-editor';
 import { fromGrid } from '@kristofsbe/parcel-geom';
 import { Link, useBlocker } from '@tanstack/react-router';
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import type { Geocoder, Place } from '../geocode.ts';
 import type { Draft, ParcelSet, StoreError } from '../store/ParcelStore.ts';
+import { SAMPLE_ORIGIN_MM } from '../store/sample.ts';
 import { formatTime, useParcelStore, type DemoStore } from '../store/useParcelStore.ts';
 import { checkValue } from '../store/value.ts';
 import { TEXT } from '../text.ts';
 import { LeaveDialog } from './LeaveDialog.tsx';
+import { PlaceSearch } from './PlaceSearch.tsx';
 import { Review } from './Review.tsx';
 import { StorageProblem } from './StorageProblem.tsx';
 import { Alert, Button, Status } from './ui.tsx';
 
 const ParcelEditor = lazy(() => import('./EditorChunk.tsx'));
 
-/** Map centre for an empty set: the sample area (EPSG:3812 x 650,000 m, y 670,000 m). */
-const EMPTY_SET_CENTER = fromGrid([650_000_000, 670_000_000]);
+/** Map centre for an empty set: the middle of the sample farm. */
+const EMPTY_SET_CENTER = fromGrid([SAMPLE_ORIGIN_MM[0] + 320_000, SAMPLE_ORIGIN_MM[1] + 310_000]);
+
+/** What the live app passes in; tests leave both out, so they stay offline. */
+export interface MapServices {
+  /** Map background for the editor. Default: the offline background. */
+  readonly basemap?: Basemap;
+  /** Address search. Without it the search is not shown. */
+  readonly geocode?: Geocoder;
+}
 
 type LoadState =
   | { readonly kind: 'loading' }
   | { readonly kind: 'error'; readonly error: StoreError }
   | { readonly kind: 'ready'; readonly set: ParcelSet };
 
-export default function SetWorkspace({ id }: { readonly id: string }) {
+export default function SetWorkspace({
+  id,
+  basemap,
+  geocode,
+}: { readonly id: string } & MapServices) {
   const store = useParcelStore();
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
   const [resetDone, setResetDone] = useState(false);
@@ -47,7 +67,15 @@ export default function SetWorkspace({ id }: { readonly id: string }) {
   }, [store, id]);
 
   if (state.kind === 'ready' && store !== null) {
-    return <SetEditor key={state.set.id} store={store} initial={state.set} />;
+    return (
+      <SetEditor
+        key={state.set.id}
+        store={store}
+        initial={state.set}
+        {...(basemap === undefined ? {} : { basemap })}
+        {...(geocode === undefined ? {} : { geocode })}
+      />
+    );
   }
   return (
     <div className="flex flex-col gap-4">
@@ -84,8 +112,14 @@ function sameContent(a: ParcelEditorValueInput, b: ParcelEditorValueInput): bool
   return a === b || JSON.stringify(a) === JSON.stringify(b);
 }
 
-function SetEditor({ store, initial }: { readonly store: DemoStore; readonly initial: ParcelSet }) {
+function SetEditor({
+  store,
+  initial,
+  basemap,
+  geocode,
+}: { readonly store: DemoStore; readonly initial: ParcelSet } & MapServices) {
   const ids = useId();
+  const editorRef = useRef<ParcelEditorHandle>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [saved, setSaved] = useState(initial);
   // `value` keeps its identity until the editor reports a change, as the
@@ -202,12 +236,50 @@ function SetEditor({ store, initial }: { readonly store: DemoStore; readonly ini
     initial.value.features.length > 0 ? undefined : [EMPTY_SET_CENTER[0], EMPTY_SET_CENTER[1]],
   );
 
+  const showPlace = useCallback((place: Place) => {
+    editorRef.current?.showArea({ bounds: place.bounds });
+  }, []);
+
   return (
-    <div className="flex flex-col gap-4">
-      <BackLink />
-      <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-semibold focus:outline-none">
-        {saved.name}
-      </h1>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+        <div className="flex flex-col gap-1">
+          <BackLink />
+          <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-semibold focus:outline-none">
+            {saved.name}
+          </h1>
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="flex flex-col gap-1">
+            <label htmlFor={`${ids}-name`} className="text-sm font-medium">
+              {TEXT.edit.nameLabel}
+            </label>
+            <input
+              id={`${ids}-name`}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              aria-invalid={nameMissing ? true : undefined}
+              className="w-72 max-w-full rounded border border-slate-500 bg-white px-2 py-1.5 text-sm"
+            />
+          </div>
+          <Button
+            variant="primary"
+            onClick={() => void save()}
+            aria-disabled={blockedReason !== null || saving ? true : undefined}
+            aria-describedby={`${ids}-save-state`}
+          >
+            {saving ? TEXT.edit.saving : TEXT.edit.save}
+          </Button>
+          <p id={`${ids}-save-state`} className="m-0 self-center text-sm text-slate-700">
+            {blockedReason ?? (dirty ? TEXT.edit.unsaved : TEXT.edit.upToDate)}
+          </p>
+        </div>
+      </div>
+
+      <div>
+        <Status>{status}</Status>
+        <Alert>{problem}</Alert>
+      </div>
 
       {!savedCheck.ok && <Alert>{TEXT.edit.storedInvalid(savedCheck.reason)}</Alert>}
 
@@ -228,41 +300,17 @@ function SetEditor({ store, initial }: { readonly store: DemoStore; readonly ini
         </section>
       )}
 
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="flex flex-col gap-1">
-          <label htmlFor={`${ids}-name`} className="text-sm font-medium">
-            {TEXT.edit.nameLabel}
-          </label>
-          <input
-            id={`${ids}-name`}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            aria-invalid={nameMissing ? true : undefined}
-            className="w-72 max-w-full rounded border border-slate-500 bg-white px-2 py-1.5 text-sm"
-          />
-        </div>
-        <Button
-          variant="primary"
-          onClick={() => void save()}
-          aria-disabled={blockedReason !== null || saving ? true : undefined}
-          aria-describedby={`${ids}-save-state`}
-        >
-          {saving ? TEXT.edit.saving : TEXT.edit.save}
-        </Button>
-        <p id={`${ids}-save-state`} className="m-0 text-sm text-slate-700">
-          {blockedReason ?? (dirty ? TEXT.edit.unsaved : TEXT.edit.upToDate)}
-        </p>
-      </div>
-
-      <Status>{status}</Status>
-      <Alert>{problem}</Alert>
+      {geocode !== undefined && <PlaceSearch geocode={geocode} onChoose={showPlace} />}
 
       <Suspense fallback={<p className="m-0">{TEXT.edit.loadingMap}</p>}>
         <ParcelEditor
+          ref={editorRef}
           value={value}
           onChange={onChange}
           label={TEXT.edit.editorLabel}
+          className="demo-editor"
           {...(center === undefined ? {} : { center })}
+          {...(basemap === undefined ? {} : { basemap })}
         />
       </Suspense>
 

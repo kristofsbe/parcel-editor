@@ -41,10 +41,10 @@ async function storedSet(page: Page, id: string): Promise<StoredSet | null> {
   return doc?.sets?.find((s) => s.id === id) ?? null;
 }
 
-/** The text of the demo's own live regions (outside the editor). */
+/** The text of the demo's own live regions (outside the editor and the place search). */
 async function demoMessage(page: Page, role: 'status' | 'alert'): Promise<string> {
   const texts = await page
-    .locator(`main [role="${role}"]:not([data-pe-live])`)
+    .locator(`main [role="${role}"]:not([data-pe-live]):not([role="search"] *)`)
     .evaluateAll((els) => els.map((el) => (el.textContent ?? '').trim()));
   return texts.filter(Boolean).join(' | ');
 }
@@ -79,6 +79,8 @@ export default async function demoWorkflow(ctx: ScenarioContext): Promise<Assert
   // List: empty, then the sample set.
   await page.goto(demo.url('/'));
   await page.getByRole('heading', { name: 'Parcel sets', level: 1 }).waitFor();
+  // The server renders the heading; the list loads in the browser after it.
+  await page.getByRole('button', { name: 'Add the sample set' }).waitFor();
   const emptyShown = await page
     .getByText('No parcel sets are saved in this browser yet.')
     .isVisible();
@@ -100,6 +102,51 @@ export default async function demoWorkflow(ctx: ScenarioContext): Promise<Assert
   await editorReady(page);
   await page.getByRole('heading', { name: SET_NAME, level: 1 }).waitFor();
   const setId = setIdOf(page);
+
+  // Find a place: one geocoder request (stubbed by the harness), focus on the
+  // result, Enter moves the map there and gives it focus; the aerial photo is
+  // on with its attribution.
+  const search = page.getByRole('searchbox', { name: 'Address or place in Belgium' });
+  await search.fill('Kerkstraat 1, Borgloon');
+  await search.press('Enter');
+  const place = page.getByRole('button', { name: 'Proof stub place, Haspengouw, Belgium' });
+  await until(
+    () =>
+      place.evaluate(
+        (el) =>
+          el ===
+          (globalThis as unknown as { document: { activeElement: unknown } }).document
+            .activeElement,
+      ),
+    (focused) => focused,
+    'focus on the first place found',
+  );
+  const foundText = (await page.getByRole('search').getByRole('status').textContent()) ?? '';
+  await page.keyboard.press('Enter');
+  await page
+    .getByRole('search')
+    .getByRole('status')
+    .getByText(/^Map moved to /)
+    .waitFor();
+  const mapFocused = await page.evaluate(
+    () =>
+      (globalThis as unknown as { document: { activeElement: { tagName: string } | null } })
+        .document.activeElement?.tagName === 'CANVAS',
+  );
+  const aerialOn = await page.getByRole('radio', { name: 'Aerial photo' }).isChecked();
+  const attribution = await page.getByText('Aerial photo © Digitaal Vlaanderen').isVisible();
+  out.push(
+    check(
+      'place search: one request, the place is focused, Enter moves the map and focuses it; aerial photo on with attribution',
+      demo.network.geocoderQueries.length === 1 &&
+        foundText.startsWith('1 place found.') &&
+        mapFocused &&
+        aerialOn &&
+        attribution &&
+        demo.network.tiles > 0,
+      `queries ${JSON.stringify(demo.network.geocoderQueries)}; "${foundText}"; map focused: ${mapFocused}; aerial photo on: ${aerialOn}; attribution shown: ${attribution}; stub tiles: ${demo.network.tiles}`,
+    ),
+  );
 
   // Draw a parcel by typed corners (seeded size and place, near the sample origin).
   const x0 = 20 + jitter(30);

@@ -197,12 +197,28 @@ export async function openSampleSet(page: Page, url: string): Promise<Locator> {
   return editorReady(page);
 }
 
-/** Grid corners of a sample field, in metres from the sample origin. */
-export const SAMPLE_ORIGIN_M = { east: 650_000, north: 670_000 } as const;
+/** Sample origin in EPSG:3812 metres (apps/demo/src/store/sample.ts, SAMPLE_ORIGIN_MM). */
+export const SAMPLE_ORIGIN_M = { east: 711_500, north: 663_500 } as const;
 
 /** A point in the sample area as EPSG:3812 metres with 3 decimals. */
 export function samplePoint(east: number, north: number): [string, string] {
   return [(SAMPLE_ORIGIN_M.east + east).toFixed(3), (SAMPLE_ORIGIN_M.north + north).toFixed(3)];
+}
+
+/**
+ * A point of a four-corner parcel by bilinear interpolation of its corners
+ * in table order: u runs from corner 1 to corner 2, v from corner 1 to
+ * corner 4. Values below 0 or above 1 lie outside the parcel. Rounded to
+ * whole millimetres, as EPSG:3812 metres with 3 decimals.
+ */
+export function quadPoint(corners: readonly Corner[], u: number, v: number): [string, string] {
+  if (corners.length !== 4) throw new Error(`expected 4 corners, got ${corners.length}`);
+  const [c0, c1, c2, c3] = corners.map((c) => [Number(toMm(c.east)), Number(toMm(c.north))]);
+  const at = (i: number): number =>
+    (1 - v) * ((1 - u) * (c0?.[i] ?? 0) + u * (c1?.[i] ?? 0)) +
+    v * ((1 - u) * (c3?.[i] ?? 0) + u * (c2?.[i] ?? 0));
+  const metres = (mm: number): string => (Math.round(mm) / 1000).toFixed(3);
+  return [metres(at(0)), metres(at(1))];
 }
 
 /**

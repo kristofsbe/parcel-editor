@@ -11,11 +11,14 @@ import {
   useCallback,
   useEffect,
   useId,
+  useImperativeHandle,
   useMemo,
   useRef,
   useState,
   type KeyboardEvent,
+  type Ref,
 } from 'react';
+import type { Basemap } from './map/basemap.ts';
 import { mapData, parcelBounds } from './map/mapData.ts';
 import { ParcelMap } from './map/ParcelMap.tsx';
 import type { DrawMode, FinishedShape, LngLat, PlacedPoint } from './map/terraDraw.ts';
@@ -36,6 +39,17 @@ import { SplitPanel } from './views/SplitPanel.tsx';
 
 export type Tool = 'select' | 'draw' | 'cut';
 
+/** An area to show on the map, in WGS84. */
+export type MapArea =
+  | { readonly bounds: readonly [west: number, south: number, east: number, north: number] }
+  | { readonly center: readonly [lng: number, lat: number]; readonly zoom?: number };
+
+/** Methods on the editor's `ref`. */
+export interface ParcelEditorHandle {
+  /** Moves the map to the area (no animation) and gives the map keyboard focus. */
+  showArea: (area: MapArea) => void;
+}
+
 export interface ParcelEditorProps {
   /** Controlled value: a GeoJSON FeatureCollection in WGS84. Compared by identity. */
   readonly value?: ParcelEditorValueInput;
@@ -51,9 +65,16 @@ export interface ParcelEditorProps {
   readonly zoom?: number;
   /** Snap distance for map clicks in screen pixels (corners and edges). */
   readonly snapPixels?: number;
+  /**
+   * Map background: `'none'` (default) is an offline plain background; a
+   * raster basemap adds a choice between it and the plain background. Read once.
+   */
+  readonly basemap?: Basemap;
   /** Accessible name of the editor region. */
   readonly label?: string;
   readonly className?: string;
+  /** Receives a `ParcelEditorHandle`. */
+  readonly ref?: Ref<ParcelEditorHandle>;
 }
 
 const EARTH_CIRCUMFERENCE_M = 40_075_016.686;
@@ -62,6 +83,23 @@ const EARTH_CIRCUMFERENCE_M = 40_075_016.686;
 function metresPerPixel(map: MapLibreMap | null, lat: number): number {
   if (map === null) return 0;
   return (EARTH_CIRCUMFERENCE_M * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** map.getZoom());
+}
+
+/** Moves without animation: no motion to sit through, and the map is ready for keys at once. */
+function showOn(map: MapLibreMap, area: MapArea): void {
+  if ('bounds' in area) {
+    const [w, s, e, n] = area.bounds;
+    map.fitBounds(
+      [
+        [w, s],
+        [e, n],
+      ],
+      { padding: 48, maxZoom: 18, duration: 0 },
+    );
+  } else {
+    map.jumpTo({ center: [area.center[0], area.center[1]], zoom: area.zoom ?? map.getZoom() });
+  }
+  map.getCanvas().focus();
 }
 
 function isDirtyField(target: EventTarget | null): boolean {
@@ -84,8 +122,10 @@ export function ParcelEditor({
   center,
   zoom = 16,
   snapPixels = 10,
+  basemap = 'none',
   label = UI.editorLabel,
   className,
+  ref,
 }: ParcelEditorProps) {
   const options: Parameters<typeof useParcelEditorStore>[0] = {};
   if (value !== undefined) Object.assign(options, { value });
@@ -100,6 +140,8 @@ export function ParcelEditor({
   const [tool, setTool] = useState<Tool>('select');
   const mapRef = useRef<MapLibreMap | null>(null);
   const [initialCenter] = useState(center);
+  const [raster] = useState(basemap === 'none' ? undefined : basemap);
+  const [basemapOn, setBasemapOn] = useState(true);
 
   // Back to selecting once a drawn parcel or a single cut is done.
   const [seenId, setSeenId] = useState(store.announcementId);
@@ -203,12 +245,28 @@ export function ParcelEditor({
 
   const boundsRef = useRef(parcelBounds(state));
   boundsRef.current = parcelBounds(state);
+  // An area asked for before the map is ready is shown once it is.
+  const pendingArea = useRef<MapArea | null>(null);
   const onMap = useCallback(
     (map: MapLibreMap | null) => {
       mapRef.current = map;
-      if (map !== null && initialCenter === undefined) fit(map, boundsRef.current);
+      if (map === null) return;
+      const area = pendingArea.current;
+      pendingArea.current = null;
+      if (area !== null) showOn(map, area);
+      else if (initialCenter === undefined) fit(map, boundsRef.current);
     },
     [fit, initialCenter],
+  );
+  useImperativeHandle(
+    ref,
+    () => ({
+      showArea: (area) => {
+        if (mapRef.current === null) pendingArea.current = area;
+        else showOn(mapRef.current, area);
+      },
+    }),
+    [],
   );
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
@@ -290,11 +348,34 @@ export function ParcelEditor({
             {UI.zoomToParcels}
           </Button>
         </div>
+        {raster === undefined ? null : (
+          <fieldset className={css.fieldsetRow}>
+            <legend className={css.legend}>{UI.backgroundLegend}</legend>
+            {(
+              [
+                [true, raster.label],
+                [false, UI.backgroundNone],
+              ] as const
+            ).map(([on, text]) => (
+              <label key={text} className="pe:flex pe:items-center pe:gap-1 pe:text-sm">
+                <input
+                  type="radio"
+                  name={id('background')}
+                  value={on ? 'basemap' : 'none'}
+                  checked={basemapOn === on}
+                  onChange={() => setBasemapOn(on)}
+                  className="pe:focus-visible:outline-3 pe:focus-visible:outline-offset-2 pe:focus-visible:outline-blue-700"
+                />
+                {text}
+              </label>
+            ))}
+          </fieldset>
+        )}
       </div>
       <p id={id('hint')} className={`pe:m-0 ${css.hint}`}>
         {hint}
       </p>
-      <div className="pe-map pe:relative pe:h-96 pe:overflow-hidden pe:rounded pe:border pe:border-solid pe:border-gray-400">
+      <div className="pe-map pe:relative pe:h-[var(--pe-map-height,24rem)] pe:overflow-hidden pe:rounded pe:border pe:border-solid pe:border-gray-400">
         <ParcelMap
           mode={mode}
           {...(initialCenter === undefined ? {} : { center: initialCenter })}
@@ -305,8 +386,17 @@ export function ParcelEditor({
           onFinish={onFinish}
           onSelectAt={onSelectAt}
           resetAfterPlace
+          {...(raster === undefined ? {} : { basemap: raster, basemapVisible: basemapOn })}
           onMap={onMap}
         />
+        {raster !== undefined && basemapOn ? (
+          <p
+            className="pe:absolute pe:right-0 pe:bottom-0 pe:m-0 pe:bg-white/90 pe:px-1.5 pe:py-0.5 pe:text-xs pe:text-gray-900"
+            data-pe-attribution=""
+          >
+            {raster.attribution}
+          </p>
+        ) : null}
       </div>
       <div className="pe:min-h-6 pe:text-sm">
         <p

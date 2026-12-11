@@ -10,7 +10,7 @@ import {
   openSampleSet,
   parcelNames,
   parseArea,
-  samplePoint,
+  quadPoint,
   savedValueJson,
   selectParcel,
   settledDraftJson,
@@ -42,25 +42,33 @@ export default async function splitPlan(ctx: ScenarioContext): Promise<Assertion
   await page.getByRole('button', { name: 'Start split plan' }).click();
   await waitForStatus(page, `Split plan for ${FIELD}. Add cut lines.`);
 
-  // North field is x 0..200 m, y 100..220 m from the sample origin. Two lines
-  // cross like an X; a north-south line crosses both west of their crossing.
-  // Every line starts and ends outside the field: 3 lines, 7 pieces.
+  // North field has four corners. In its own frame (u along its first edge,
+  // v along its last, 0..1 inside), two lines cross like an X and a third,
+  // across u, crosses both west of their crossing. Every line starts and
+  // ends outside the field: 3 lines, 7 pieces.
+  const j = (): number => jitter(5) / 100;
   const lines: [[number, number], [number, number]][] = [
     [
-      [-5, 110 + jitter(6)],
-      [205, 210 - jitter(6)],
+      [-0.05, 0.1 + j()],
+      [1.05, 0.9 - j()],
     ],
     [
-      [-5, 210 - jitter(6)],
-      [205, 110 + jitter(6)],
-    ],
-    [
-      [60 + jitter(10), 95],
-      [60 + jitter(10), 225],
+      [-0.05, 0.9 - j()],
+      [1.05, 0.1 + j()],
     ],
   ];
-  for (const [i, [[ax, ay], [bx, by]]] of lines.entries()) {
-    await addPlanLine(page, i + 1, samplePoint(ax, ay), samplePoint(bx, by));
+  const across = 0.3 + j();
+  lines.push([
+    [across, -0.05],
+    [across, 1.05],
+  ]);
+  const typed = lines.map(([[au, av], [bu, bv]]) => [
+    quadPoint(parent, au, av),
+    quadPoint(parent, bu, bv),
+  ]);
+  for (const [i, [start, end]] of typed.entries()) {
+    if (start === undefined || end === undefined) throw new Error('line without ends');
+    await addPlanLine(page, i + 1, start, end);
   }
   const planned = await waitForStatus(page, /^Split plan: 3 lines, \d+ pieces: .+\.$/);
   const preview = page.getByRole('region', { name: `Split plan for ${FIELD}` });
@@ -76,7 +84,7 @@ export default async function splitPlan(ctx: ScenarioContext): Promise<Assertion
       planned.startsWith(`Split plan: 3 lines, ${PIECES} pieces: `) &&
         previewAreas.length === PIECES &&
         Math.abs(previewSum - parentM2) <= PIECES * 0.5 + 1,
-      `${planned} Lines (m from the sample origin): ${JSON.stringify(lines)}. Preview areas add up to ${previewSum} m² (parent ${parentM2} m²).`,
+      `${planned} Lines (EPSG:3812 m): ${JSON.stringify(typed)}. Preview areas add up to ${previewSum} m² (parent ${parentM2} m²).`,
     ),
   );
   out.push(await demo.axe('split plan with preview'));

@@ -146,10 +146,37 @@ A value that cannot be loaded (bad JSON shape, blank name, overlap and so on) is
 | `center`       | `[lng, lat]`                         | fit to parcels    | Initial map centre. Read once.                                             |
 | `zoom`         | `number`                             | `16`              | Initial zoom. Read once.                                                   |
 | `snapPixels`   | `number`                             | `10`              | Snap distance for map clicks, in screen pixels.                            |
+| `basemap`      | `Basemap`                            | `'none'`          | Map background (see below). Read once.                                     |
 | `label`        | `string`                             | `"Parcel editor"` | Accessible name of the editor region.                                      |
 | `className`    | `string`                             |                   | Extra classes on the root element.                                         |
+| `ref`          | `Ref<ParcelEditorHandle>`            |                   | Methods to move the map (see below).                                       |
 
-The editor has a fixed map height of 24rem and takes the width of its container.
+The map is 24rem high by default and takes the width of its container. Set the CSS variable `--pe-map-height` on the editor or a parent to change the height, for example `max(22rem, calc(100dvh - 12rem))`.
+
+### Map background
+
+By default the map has a plain background and makes no network request. Pass a raster basemap to show tiles under the parcels, for example an aerial photo:
+
+```tsx
+import type { RasterBasemap } from '@kristofsbe/parcel-editor';
+
+const aerial: RasterBasemap = {
+  kind: 'raster',
+  label: 'Aerial photo', // name in the "Map background" choice
+  tiles: ['https://tiles.example/{z}/{x}/{y}.png'], // Web Mercator (EPSG:3857)
+  attribution: 'Aerial photo © Example', // plain text, shown on the map
+  maxzoom: 19, // optional: last zoom with tiles (default 19)
+  bounds: [2.5, 49.5, 6.4, 51.5], // optional: [west, south, east, north], no requests outside
+};
+
+<ParcelEditor basemap={aerial} />;
+```
+
+With a basemap the editor shows a "Map background" radio group (the basemap or None) next to the tools. The attribution is shown while the basemap is visible; a hidden basemap requests no tiles. Your page's Content Security Policy must allow the tile host in `img-src` and `connect-src`.
+
+### Moving the map
+
+`ref` receives a `ParcelEditorHandle` with one method, `showArea(area)`. `area` is `{ bounds: [west, south, east, north] }` or `{ center: [lng, lat], zoom? }` in WGS84. The map moves there without animation and takes keyboard focus, so arrow keys pan at once. The editor has no place search of its own; the demo app shows one way to add it (`apps/demo/src/components/PlaceSearch.tsx`).
 
 ## Accessibility
 

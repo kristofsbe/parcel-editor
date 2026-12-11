@@ -2,7 +2,7 @@
 
 # Parcel editor demo
 
-A TanStack Start app that uses `@kristofsbe/parcel-editor`: a list of parcel sets, the editor, a review of changes, and save. Parcels are saved in the browser (localStorage); there is no backend. The sample set is made up.
+A TanStack Start app that uses `@kristofsbe/parcel-editor`: a list of parcel sets, the editor on an aerial photo with an address search, a review of changes, and save. Parcels are saved in the browser (localStorage); there is no backend. The sample set has five fields traced roughly on farmland in Haspengouw; their names and crops are made up.
 
 ## Run
 
@@ -22,6 +22,13 @@ The workspace packages resolve to their TypeScript source, so no package build i
 - `/`: parcel sets saved in this browser, with parcel count, total area and last save. On first load it offers the sample set.
 - `/edit/$id`: the editor for one set. Save checks the parcels first and refuses an invalid value with the reason. Unsaved changes are kept as a draft and offered again after a reload. Leaving the page with unsaved changes asks first.
 
+## Map and search
+
+- Map background: the Flemish orthophoto mosaic (medium scale, winter images, most recent) from Digitaal Vlaanderen, as Web Mercator WMTS tiles (`src/map.ts`), free to reuse with attribution and without a key. The editor's "Map background" choice switches it off. Outside Flanders the photo has no tiles.
+- Address search (`src/geocode.ts`, `src/components/PlaceSearch.tsx`): a labelled field and a Search button, no autocomplete. One request to Nominatim (OpenStreetMap) per search, Belgium only, at most 5 places; the same query again reuses the answer. The places are buttons; the first takes focus, and choosing one moves the map there and focuses the map. Results carry the OpenStreetMap attribution.
+- The browser requests the tiles and the search results straight from those hosts. The route passes both services to the edit page; the page tests leave them out or pass stubs, and the proof harness answers both hosts with stubs and blocks every other host, so tests and proof runs stay offline.
+- The Walloon orthophoto is not used yet.
+
 ## Storage
 
 The pages use the `ParcelStore` interface in `src/store/ParcelStore.ts`. The localStorage adapter (`src/store/browserStore.ts`) keeps all sets under one versioned key, so a save is one write. Data it cannot read is reported, not overwritten. `src/store/restStore.ts` holds notes for a later adapter for parcel-service.
@@ -36,5 +43,5 @@ Deploys are run by hand with the `cf` CLI from this directory, after `vp run dem
 
 ## Tests
 
-- `vp test --project unit:demo`: the storage adapter (Node).
-- `vp test --project browser:demo`: the pages in Chromium, with axe checks.
+- `vp test --project unit:demo`: the storage adapter and the Nominatim client with a stubbed fetch (Node).
+- `vp test --project browser:demo`: the pages in Chromium, with axe checks, the place search with a stubbed geocoder and the map background choice.

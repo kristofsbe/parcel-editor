@@ -40,16 +40,16 @@ function RootDocument({ children }: { readonly children: ReactNode }) {
           {TEXT.skipLink}
         </a>
         <header className="border-b border-slate-300 bg-white">
-          <div className="mx-auto max-w-6xl px-4 py-3">
+          <div className="mx-auto max-w-7xl px-4 py-3">
             <Link to="/" className="text-lg font-semibold text-slate-900 no-underline">
               {TEXT.appName}
             </Link>
           </div>
         </header>
-        <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-6 focus:outline-none">
+        <main id="main" tabIndex={-1} className="mx-auto max-w-7xl px-4 py-4 focus:outline-none">
           {children}
         </main>
-        <footer className="mx-auto max-w-6xl px-4 pb-8 text-sm text-slate-700">
+        <footer className="mx-auto max-w-7xl px-4 pb-8 text-sm text-slate-700">
           <p className="m-0">{TEXT.footer}</p>
         </footer>
         <Scripts />

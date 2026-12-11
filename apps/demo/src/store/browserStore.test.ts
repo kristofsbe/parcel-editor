@@ -85,13 +85,13 @@ function setup() {
 }
 
 describe('sample set', () => {
-  it('is valid and has five fields with 7.04 ha in total', () => {
+  it('is valid and has five fields with 16.71 ha in total', () => {
     const check = checkValue(sampleValue());
     expect(check.ok).toBe(true);
     if (!check.ok) return;
     expect(check.parcelCount).toBe(5);
-    // 70,400 m² exactly: the corners are whole metres.
-    expect(check.doubledAreaMm2).toBe(2n * 70_400n * 1_000_000n);
+    // 167,102.5 m² exactly: the corners are whole metres.
+    expect(check.doubledAreaMm2).toBe(334_205n * 1_000_000n);
   });
 });
 
@@ -114,7 +114,7 @@ describe('browser store', () => {
         id: 'set-1',
         name: SAMPLE_NAME,
         parcelCount: 5,
-        doubledAreaMm2: 2n * 70_400n * 1_000_000n,
+        doubledAreaMm2: 334_205n * 1_000_000n,
         savedAt: created.value.savedAt,
         revision: 1,
       },

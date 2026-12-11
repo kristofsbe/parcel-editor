@@ -37,6 +37,13 @@ export function addEditorLayers(map: MapLibreMap): void {
       'fill-opacity': ['case', ['get', 'selected'], 0.22, 0.14],
     },
   });
+  // A white casing keeps the outline visible on an aerial photo.
+  map.addLayer({
+    id: 'pe-parcels-casing',
+    type: 'line',
+    source: sourceId('parcels'),
+    paint: { 'line-color': '#ffffff', 'line-width': 4, 'line-opacity': 0.85 },
+  });
   map.addLayer({
     id: 'pe-parcels-outline',
     type: 'line',

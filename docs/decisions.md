@@ -382,9 +382,10 @@ Proof scenarios 1 to 3 (pointer, split plan, divide) must show the editor workin
 - `proof/browser.ts` drives the demo with the `playwright` package already in the root devDependencies (1.65.2, headless shell, no extra Chromium flags, as in spike 5). No new dependency: `@playwright/test` and `@axe-core/playwright` are not added.
 - The demo is served as its production build in the local workerd preview (`vite preview` on a free port on 127.0.0.1), the same Worker that is deployed. The build is reused while a hash of its inputs (`apps/demo`, `packages`, root `package.json`, `pnpm-lock.yaml`, tracked and untracked files) matches the stamp in `apps/demo/.cloudflare/`; otherwise the harness builds it. CI builds it in a separate step with `node proof/browser.ts build`.
 - The server runs in its own process group; teardown sends SIGTERM to that group id (SIGKILL after 5 s), so workerd stops too. The browser and context are closed in teardown as well.
-- Each scenario gets a new browser context (empty localStorage), viewport 1100x900, locale en-GB, time zone Europe/Brussels, reduced motion, the editor's offline map style. It records `video.webm` (880x720) and a Playwright trace (`trace.zip`, screenshots and DOM snapshots) into its output directory, and asserts that both exist and are under 25 MiB. A scenario that throws leaves `failure.png`.
+- Each scenario gets a new browser context (empty localStorage), viewport 1100x900, locale en-GB, time zone Europe/Brussels, reduced motion. It records `video.webm` (880x720) and a Playwright trace (`trace.zip`, screenshots and DOM snapshots) into its output directory, and asserts that both exist and are under 25 MiB. A scenario that throws leaves `failure.png`.
 - axe-core 4.14.1 (already a dev dependency of the demo and the editor) is injected with `page.addScriptTag` from `axe-core/axe.min.js` and run on the whole document with the WCAG 2.0, 2.1 and 2.2 A and AA tags, as in the package browser tests.
 - Every scenario asserts no console error, page error, failed request or unexpected dialog, and the harness counts drag events (pointer moves with a button held, `dragstart`).
+- Network (added 2026-12-11, ADR-010): the demo may only talk to its own origin. `proof/network.ts` answers the two hosts the live demo uses with stubs (a plain 256 px tile for the aerial photo, one fixed place for the geocoder) and blocks every other host; a blocked request is an error, so `noErrors` fails. Tile requests that the map cancels itself (`net::ERR_ABORTED` on a tile) are counted, not errors. The `noErrors` detail lists the stubbed and blocked counts.
 - Scenarios assert on what a user sees (live-region text, parcel and corner tables) and on the value the editor reported to the app (the demo's unsaved-changes draft in localStorage). Exact areas come from the corner tables (EPSG:3812 metres with 3 decimals, so whole millimetres); conservation and divide tolerances follow `fixtures/grid.json`.
 - `scripts/select-proof.ts` also writes `browser=true` when a selected scenario imports `proof/browser.ts` or `proof/demo.ts`; only then does the CI `proof` job install Chromium (cached like the `browser` job) and build the demo.
 - Scenario 4 (`no-drag-keyboard`) runs Guidepup's virtual screen reader 0.32.1 (already a dependency of the editor, spike 7) inside the page: `proof/screen-reader.ts` serves the package's own self-contained browser build (`lib/esm/index.browser.js`) on the demo origin with `page.route` and imports it as a module, so there is no bundling step. The transcript goes to `screen-reader-transcript.txt` in the scenario's output directory, with a header saying it is simulated from the accessibility tree. The init script also counts mouse, pointer, touch and wheel input (a keyboard-activated click has `detail` 0 and is not counted), so the keyboard-only part can assert none.
@@ -394,6 +395,40 @@ Proof scenarios 1 to 3 (pointer, split plan, divide) must show the editor workin
 
 - A browser scenario takes a few seconds once the build exists; the first one after a change also builds the demo.
 - The scenarios depend on the demo's visible texts and accessible names; a text change in the demo or the editor selects them through `covers` or the `packages/` rule.
+
+## ADR-010: Scope change: real map and polyline cuts (2026-12-11)
+
+Date: 2026-12-11. Status: accepted.
+
+### Context
+
+Kristof tried the live demo and expected a real map: find the farm by address, see the fields on an aerial photo and trace an actual field. The demo had a plain background, a made-up sample on an empty grid and a large gap above a 24rem map. Cutting along a ditch or a bent field edge needs more than a straight line.
+
+### Decision
+
+A (this change):
+
+- `<ParcelEditor>` takes a `basemap` prop: `'none'` (default, the offline background, so unit, browser and proof runs stay deterministic) or a `RasterBasemap` (`kind: 'raster'`, `label`, `tiles`, `attribution`, optional `tileSize`, `minzoom`, `maxzoom`, `bounds`). The raster layer sits under the editor layers; the editor then shows a "Map background" radio group (the basemap or None) and the attribution as text on the map while the basemap is visible. A hidden basemap requests no tiles. Read once, like `center`.
+- `ref` gives a `ParcelEditorHandle` with `showArea({ bounds } | { center, zoom? })`: the map moves without animation and takes keyboard focus. The editor has no network code of its own.
+- The map height is the CSS variable `--pe-map-height` (default 24rem). Parcel outlines get a white casing so they stay visible on a photo.
+- Demo: the Flemish orthophoto mosaic from Digitaal Vlaanderen (`OMWRGBMRVL`, WMTS `GoogleMapsVL`, CORS open, no key, free reuse with attribution), limited to the layer's bounding box, up to zoom 19.
+- Demo address search: Nominatim (`countrycodes=be`, `format=jsonv2`, `limit=5`), a labelled field and a Search button, no autocomplete, one request per search, the same query again reuses the answer, OpenStreetMap attribution with the results. The first place takes focus; choosing a place calls `showArea` and announces the move. The geocoder and the basemap are passed into the edit page by the route; tests pass stubs or nothing.
+- Sample set: five fields traced roughly on field edges of the aerial photo in Haspengouw (whole metres in EPSG:3812, shared corners, still checked by `validate()` and the set checks). Names and crops stay made up. The proof scenarios that used the old rectangle now compute their lines from the field's corner table.
+- Layout: a compact header (title, set name and Save on one row), live regions without empty space, a wider page, and a map of `max(22rem, 100dvh - 12rem)`.
+- Proof harness: only the demo's origin, with stubbed tiles and geocoder (ADR-009, Network). `demo-workflow` searches once and checks the request count, focus and attribution.
+- No new dependency.
+
+B (next change): cut lines become polylines of 2 to 64 points, simple (no self-crossing), with a new refusal reason `cut-self-intersects`; split plans accept crossing polylines; divide keeps straight lines.
+
+C (later): the REST storage adapter waits for parcel-service contract v0.4.0.
+
+Out of scope: importing parcels from government data.
+
+### Consequences
+
+- The live demo depends on two outside services; when either is down the map falls back to the plain background or the search reports that it did not answer.
+- Outside Flanders there is no aerial photo; the Walloon orthophoto (geoservices.wallonie.be) is parked until its CORS and tile grid are checked.
+- Hosts that set a Content Security Policy must allow their tile host in `img-src` and `connect-src`; the demo sets none.
 
 ## Rejected agent changes
 

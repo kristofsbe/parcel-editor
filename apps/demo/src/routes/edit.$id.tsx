@@ -1,6 +1,11 @@
 import { ClientOnly, createFileRoute, Link } from '@tanstack/react-router';
 import { lazy, Suspense } from 'react';
+import { nominatim } from '../geocode.ts';
+import { AERIAL } from '../map.ts';
 import { TEXT } from '../text.ts';
+
+// The live app's map services: the Flemish aerial photo and Nominatim search.
+const GEOCODE = nominatim();
 
 // Everything below the heading runs in the browser only: storage, geometry
 // and the map. The server renders the page frame and a loading line.
@@ -17,7 +22,7 @@ function EditPage() {
   return (
     <ClientOnly fallback={fallback}>
       <Suspense fallback={fallback}>
-        <SetWorkspace id={id} />
+        <SetWorkspace id={id} basemap={AERIAL} geocode={GEOCODE} />
       </Suspense>
     </ClientOnly>
   );

@@ -1,5 +1,6 @@
 import { NavigationControl, type Map as MapLibreMap } from 'maplibre-gl';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { addBasemap, setBasemapVisible, type RasterBasemap } from './basemap.ts';
 import { addEditorLayers, setEditorData } from './layers.ts';
 import type { MapData } from './mapData.ts';
 import { useTerraDraw, type DrawCallbacks, type DrawMode, type LngLat } from './terraDraw.ts';
@@ -22,6 +23,10 @@ export type ParcelMapProps = DrawCallbacks & {
    * reports one corner and the store alone holds the drawing.
    */
   resetAfterPlace?: boolean;
+  /** Raster tiles under the editor layers; read once at mount. */
+  basemap?: RasterBasemap;
+  /** Whether the basemap is shown. Default true. */
+  basemapVisible?: boolean;
   /** Receives the map once it is ready, and null when it is removed. */
   onMap?: (map: MapLibreMap | null) => void;
   className?: string;
@@ -39,6 +44,8 @@ export function ParcelMap({
   onFinish,
   onSelectAt,
   resetAfterPlace = false,
+  basemap,
+  basemapVisible = true,
   onMap,
   className,
 }: ParcelMapProps) {
@@ -60,10 +67,14 @@ export function ParcelMap({
   modeRef.current = mode;
   const selectRef = useRef(onSelectAt);
   selectRef.current = onSelectAt;
+  const [initialBasemap] = useState(basemap);
+  const basemapVisibleRef = useRef(basemapVisible);
+  basemapVisibleRef.current = basemapVisible;
 
   // Layers first, so Terra Draw's own layers stay on top; teardown in reverse.
   const attach = useCallback<MapAttach>(
     (map) => {
+      if (initialBasemap !== undefined) addBasemap(map, initialBasemap, basemapVisibleRef.current);
       addEditorLayers(map);
       map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
       const onClick = (event: { lngLat: { lng: number; lat: number } }): void => {
@@ -76,13 +87,17 @@ export function ParcelMap({
         map.off('click', onClick);
       };
     },
-    [attachDraw],
+    [attachDraw, initialBasemap],
   );
   const map = useMapLibre(containerRef, options, attach);
 
   useEffect(() => {
     if (map !== null && data !== undefined) setEditorData(map, data);
   }, [map, data]);
+
+  useEffect(() => {
+    if (map !== null) setBasemapVisible(map, basemapVisible);
+  }, [map, basemapVisible]);
 
   const onMapRef = useRef(onMap);
   onMapRef.current = onMap;
