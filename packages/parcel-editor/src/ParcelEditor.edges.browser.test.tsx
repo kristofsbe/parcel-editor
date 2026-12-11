@@ -67,6 +67,106 @@ async function typeCorner(east: string, north: string): Promise<void> {
   await userEvent.click(page.getByRole('button', { name: 'Add corner', exact: true }));
 }
 
+/** A touch tap: pointerdown and pointerup at one spot, no pointermove, then the compatibility click. */
+function tap(canvas: HTMLCanvasElement, { x, y }: { x: number; y: number }): void {
+  const r = canvas.getBoundingClientRect();
+  const at = { clientX: r.left + x, clientY: r.top + y, bubbles: true, cancelable: true };
+  const pointer = { ...at, pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0 };
+  canvas.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
+  canvas.dispatchEvent(new PointerEvent('pointerup', { ...pointer, buttons: 0 }));
+  canvas.dispatchEvent(new MouseEvent('click', { ...at, button: 0 }));
+}
+
+describe('ParcelEditor: touch taps', () => {
+  test('taps without pointer movement draw a parcel and cut it', async () => {
+    const spy = checkedOnChange();
+    ui = await renderEditor({ onChange: spy.onChange }, view);
+    const { canvas, pixel, host } = ui;
+    await userEvent.click(page.getByRole('radio', { name: 'Draw a parcel' }));
+    const corners = [m(0, 0), m(100, 0), m(100, 40), m(0, 40)];
+    for (const [i, c] of corners.entries()) {
+      tap(canvas, pixel(c));
+      await vi.waitFor(() => expect(host.textContent).toContain(`${i + 1} corner`));
+    }
+    tap(canvas, pixel(m(0, 0)));
+    await vi.waitFor(() => expect(spy.values).toHaveLength(1));
+    await vi.waitFor(() => expect(ui!.status()).toMatch(/^Parcel 1 created/));
+    await userEvent.click(page.getByRole('radio', { name: 'Cut line' }));
+    tap(canvas, pixel(m(50, -10)));
+    await vi.waitFor(() => expect(ui!.status()).toMatch(/^Start of the cut line/));
+    tap(canvas, pixel(m(50, 50)));
+    await vi.waitFor(() => expect(spy.values).toHaveLength(2));
+    expect(names(host)).toHaveLength(2);
+  });
+});
+
+describe('ParcelEditor: random clicks', () => {
+  test.each([20261211, 7, 42])(
+    'seed %i: map taps, tools, finish, cut, undo and redo never report an invalid value',
+    async (start) => {
+      const spy = checkedOnChange();
+      ui = await renderEditor(
+        { defaultValue: valueOf(field, neighbour), onChange: spy.onChange },
+        view,
+      );
+      const { canvas, size } = ui;
+      let seed = start;
+      const next = (n: number): number => {
+        seed = (seed * 1103515245 + 12345) % 2 ** 31;
+        return Math.floor((seed / 2 ** 31) * n);
+      };
+      const button = (name: string) => page.getByRole('button', { name, exact: true });
+      const radio = (name: string) => userEvent.click(page.getByRole('radio', { name }));
+      const anywhere = () => ({ x: 20 + next(size.width - 40), y: 20 + next(size.height - 40) });
+      for (let i = 0; i < 60; i++) {
+        const k = next(10);
+        if (k < 3) {
+          // A rough rectangle, closed on its first corner.
+          await radio('Draw a parcel');
+          const { x, y } = anywhere();
+          const w = 30 + next(150);
+          const h = 30 + next(150);
+          const ring = [
+            { x, y },
+            { x: x + w, y: y + next(9) - 4 },
+            { x: x + w + next(9) - 4, y: y + h },
+            { x: x + next(9) - 4, y: y + h },
+            { x, y },
+          ];
+          for (const p of ring) {
+            tap(canvas, p);
+            // Taps are separate tasks: React renders in between.
+            await new Promise((r) => setTimeout(r, 0));
+          }
+        } else if (k === 3) {
+          tap(canvas, anywhere());
+        } else if (k === 4) {
+          await radio('Select a parcel');
+          tap(canvas, anywhere());
+          await radio('Cut line');
+          tap(canvas, anywhere());
+          await new Promise((r) => setTimeout(r, 0));
+          tap(canvas, anywhere());
+        } else if (k === 5) {
+          await radio(['Select a parcel', 'Draw a parcel', 'Cut line'][next(3)] ?? 'Cut line');
+        } else if (k === 6 && document.querySelector('[id$="-draw-finish"]') !== null) {
+          (button('Finish parcel').element() as HTMLElement).click();
+        } else if (k === 7) {
+          // A DOM click: Playwright will not click an aria-disabled button.
+          (button('Undo').element() as HTMLElement).click();
+        } else if (k === 8) {
+          (button('Redo').element() as HTMLElement).click();
+        } else {
+          await userEvent.keyboard('{Escape}');
+        }
+        await new Promise((r) => setTimeout(r, 20));
+      }
+      // Every reported value loaded again (checkedOnChange throws otherwise).
+      expect(spy.values.length).toBeGreaterThan(0);
+    },
+  );
+});
+
 describe('ParcelEditor: values from the host', () => {
   test('invalid or overlapping values do not crash; the error is shown and onChange stays quiet', async () => {
     const spy = checkedOnChange();
