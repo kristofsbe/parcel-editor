@@ -4,9 +4,15 @@
  * else the point itself. Ties go to the lowest polygon index, then the lowest
  * vertex or edge index. Distances are compared exactly.
  */
-import { at, isGridPoint, type GridPoint } from './grid.ts';
+import { at, isGridPoint, isPointList, type GridPoint } from './grid.ts';
 import { dist2, snapToGrid, qPoint } from './predicates.ts';
 import { vertices, type ValidPolygon } from './validate.ts';
+
+function isPolygonShape(v: unknown): boolean {
+  if (typeof v !== 'object' || v === null) return false;
+  const ring: unknown = (v as { ring?: unknown }).ring;
+  return isPointList(ring) && ring.length >= 4;
+}
 
 export type SnapResult =
   | {
@@ -42,6 +48,7 @@ export function snap(
     toleranceMm < 0
   )
     return none;
+  for (let i = 0; i < set.length; i++) if (!isPolygonShape(set[i])) return none;
   const tol = BigInt(Math.floor(toleranceMm));
   const tol2 = tol * tol;
 

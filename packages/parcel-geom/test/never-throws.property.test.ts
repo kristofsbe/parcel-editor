@@ -226,4 +226,38 @@ describe('never throws', () => {
       reason: 'piece-below-minimum-area',
     });
   });
+
+  it('regression: snap and cutInSet ignore malformed or sparse polygon sets without throwing', () => {
+    const pt: GridPoint = [650_000_000, 670_000_000];
+    expect(snap(pt, ['' as never], 0)).toEqual({ kind: 'none', point: pt });
+    // eslint-disable-next-line no-sparse-arrays
+    const sparse = [, ,];
+    expect(snap(pt, sparse as never, 10)).toEqual({ kind: 'none', point: pt });
+    expect(
+      snap(
+        pt,
+        [
+          {
+            ring: [
+              [0, 0],
+              [1, 0],
+              [1, 1],
+            ],
+          } as never,
+        ],
+        10,
+      ),
+    ).toEqual({
+      kind: 'none',
+      point: pt,
+    });
+    // eslint-disable-next-line no-sparse-arrays
+    const sparseRing = [[650_000_000, 670_000_000], , , ,];
+    expect(
+      cutInSet([{ id: 'a', polygon: { ring: sparseRing } as never }], 'a', [
+        [650_000_000, 670_000_000],
+        [650_010_000, 670_010_000],
+      ]),
+    ).toMatchObject({ ok: false, reason: 'unknown-parcel' });
+  });
 });

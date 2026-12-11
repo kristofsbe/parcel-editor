@@ -1,6 +1,6 @@
 {
   "name": "@kristofsbe/parcel-geom",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Exact parcel geometry on the EPSG:3812 millimetre grid: validate, area, cut, split plans, divide by area.",
   "license": "MIT",
   "files": [

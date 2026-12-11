@@ -29,7 +29,7 @@ import type { CutReason } from './cut.ts';
 import {
   at,
   GRID,
-  isGridPoint,
+  isPointList,
   minAreaOption,
   samePoint,
   type CutLine,
@@ -129,7 +129,7 @@ function isSetParcel(v: unknown): v is SetParcel {
   const { id, polygon } = v as { id?: unknown; polygon?: unknown };
   if (typeof id !== 'string' || typeof polygon !== 'object' || polygon === null) return false;
   const ring: unknown = (polygon as { ring?: unknown }).ring;
-  return Array.isArray(ring) && ring.length >= 4 && ring.every((p) => isGridPoint(p));
+  return isPointList(ring) && ring.length >= 4;
 }
 
 /** Phase 1: the set itself. */
