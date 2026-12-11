@@ -129,7 +129,7 @@ function toServerFeature(p: MockParcel) {
 }
 
 /**
- * In-memory fake of parcel-service contract v0.4.0 for unit tests.
+ * In-memory fake of parcel-service contract v0.4.1 for unit tests.
  * Uses real parcel-geom splitPlanInSet for splits so canonical polygons match.
  */
 function createFakeService(options?: { readonly reverseSplitPieces?: boolean }) {
@@ -1088,6 +1088,24 @@ describe('REST ParcelStore adapter', () => {
           }),
         expectedCode: 'invalid-value',
         expectedText: ['plan-line-invalid', 'line 0', 'cut-reenters-parcel'],
+      },
+      {
+        label: '422 invalid-split cut-point-count',
+        handler: async () =>
+          problemResponse(422, {
+            type: 'urn:parcel-service:problem:invalid-split',
+            title: 'Invalid split',
+            reasons: [
+              {
+                code: 'plan-line-invalid',
+                message: 'Cut line has more than 64 points.',
+                lineIndex: 0,
+                lineReason: 'cut-point-count',
+              },
+            ],
+          }),
+        expectedCode: 'invalid-value',
+        expectedText: ['plan-line-invalid', 'line 0', 'cut-point-count'],
       },
       {
         label: '422 invalid-split unknown future code',
