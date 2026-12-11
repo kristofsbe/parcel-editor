@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      checks: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,34 +32,58 @@ jobs:
             echo "::error::the tagged commit is not on main"
             exit 1
           fi
-      - name: Require green CI on the tagged commit
+      - name: Require green ci.yml push run on main for the tagged commit
         env:
           GH_TOKEN: ${{ github.token }}
           REQUIRED: verify proof workflow-lint browser
         run: |
           set -euo pipefail
-          # The push to main runs ci; wait for it to finish (up to 20 minutes).
+          # Bind strictly to the latest ci.yml push run on main for $GITHUB_SHA
+          # and require every required job in that run to succeed (up to 20 min).
           for _ in $(seq 1 40); do
-            runs="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100" \
-              --jq '[.check_runs[] | {name, status, conclusion}]')"
+            run_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&head_sha=$GITHUB_SHA&per_page=100" \
+              | jq -c --arg sha "$GITHUB_SHA" \
+                '[.workflow_runs[] | select(.head_sha == $sha and .head_branch == "main" and .event == "push")] | sort_by(.run_number) | last // null')"
+            if [ "$run_json" = "null" ]; then
+              echo "ci.yml push run on main: missing"
+              sleep 30
+              continue
+            fi
+            run_id="$(jq -r '.id' <<<"$run_json")"
+            run_status="$(jq -r '.status' <<<"$run_json")"
+            run_conclusion="$(jq -r '.conclusion // ""' <<<"$run_json")"
+            echo "ci.yml push run #$run_id: status=$run_status conclusion=$run_conclusion"
+            jobs="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?per_page=100" \
+              | jq -c '[.jobs[] | {name, status, conclusion}]')"
             pending=0
             failed=0
             for name in $REQUIRED; do
               state="$(jq -r --arg n "$name" \
-                '[.[] | select(.name == $n)] | if length == 0 then "missing" elif all(.status == "completed") then (if any(.conclusion == "success") then "success" else "failed" end) else "pending" end' \
-                <<<"$runs")"
+                '[.[] | select(.name == $n)] | if length == 0 then "missing" elif any(.status != "completed") then "pending" elif all(.conclusion == "success") then "success" else "failed" end' \
+                <<<"$jobs")"
               echo "$name: $state"
               case "$state" in
                 success) ;;
                 failed) failed=1 ;;
+                missing)
+                  if [ "$run_status" = "completed" ]; then failed=1; else pending=1; fi
+                  ;;
                 *) pending=1 ;;
               esac
             done
-            if [ "$failed" = 1 ]; then echo "::error::a required check failed on the tagged commit"; exit 1; fi
-            if [ "$pending" = 0 ]; then exit 0; fi
+            if [ "$run_status" = "completed" ] && [ "$run_conclusion" != "success" ]; then
+              failed=1
+            fi
+            if [ "$failed" = 1 ]; then
+              echo "::error::ci.yml push run #$run_id on main failed for $GITHUB_SHA"
+              exit 1
+            fi
+            if [ "$run_status" = "completed" ] && [ "$pending" = 0 ]; then
+              exit 0
+            fi
             sleep 30
           done
-          echo "::error::required checks did not complete in time"
+          echo "::error::ci.yml push run on main did not complete in time"
           exit 1
 
   # Mutation testing, long property runs and report-only Bombadil, once per release.
