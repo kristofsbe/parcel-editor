@@ -3,12 +3,24 @@ import { mulberry32, parseArgs, parseSeed } from './lib.ts';
 
 describe('parseArgs', () => {
   it('reads a scenario and a seed', () => {
-    expect(parseArgs(['smoke', '--seed', '1'])).toEqual({ ok: true, scenario: 'smoke', seed: 1 });
-    expect(parseArgs(['--seed=42', 'all'])).toEqual({ ok: true, scenario: 'all', seed: 42 });
+    expect(parseArgs(['smoke', '--seed', '1'])).toEqual({
+      ok: true,
+      scenarios: ['smoke'],
+      seed: 1,
+    });
+    expect(parseArgs(['--seed=42', 'all'])).toEqual({ ok: true, scenarios: ['all'], seed: 42 });
+  });
+
+  it('reads several scenarios', () => {
+    expect(parseArgs(['smoke', 'split', '--seed', '3'])).toEqual({
+      ok: true,
+      scenarios: ['smoke', 'split'],
+      seed: 3,
+    });
   });
 
   it('leaves the seed undefined when it is not given', () => {
-    expect(parseArgs(['smoke'])).toEqual({ ok: true, scenario: 'smoke', seed: undefined });
+    expect(parseArgs(['smoke'])).toEqual({ ok: true, scenarios: ['smoke'], seed: undefined });
   });
 
   it('rejects bad input with a reason', () => {
@@ -17,7 +29,8 @@ describe('parseArgs', () => {
     expect(parseArgs(['smoke', '--seed', '-1']).ok).toBe(false);
     expect(parseArgs(['smoke', '--seed', '1.5']).ok).toBe(false);
     expect(parseArgs(['smoke', '--verbose']).ok).toBe(false);
-    expect(parseArgs(['smoke', 'extra']).ok).toBe(false);
+    expect(parseArgs(['smoke', 'smoke']).ok).toBe(false);
+    expect(parseArgs(['all', 'smoke']).ok).toBe(false);
     expect(parseArgs(['../etc']).ok).toBe(false);
   });
 });

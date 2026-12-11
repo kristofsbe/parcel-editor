@@ -3,6 +3,10 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Assertion, type ScenarioContext, check, mulberry32 } from '../lib.ts';
 
+// Repo paths (globs) whose changes select this scenario on a PR. Changes to
+// the runner, proof helpers and packages/* select every scenario anyway.
+export const covers: string[] = [];
+
 export default async function smoke({ seed, outDir }: ScenarioContext): Promise<Assertion[]> {
   const draw = (n: number): number[] => {
     const next = mulberry32(seed);

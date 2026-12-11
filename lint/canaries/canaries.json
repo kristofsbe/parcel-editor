@@ -4,7 +4,9 @@
     {
       "source": "001-framework-import.ts",
       "placeAt": "packages/parcel-geom/src/canary.ts",
-      "expect": ["001-geom-no-framework-imports"]
+      "expect": [
+        "001-geom-no-framework-imports"
+      ]
     },
     {
       "source": "001-framework-import.ts",
@@ -12,14 +14,74 @@
       "expect": []
     },
     {
+      "source": "001-builtin-bare.ts",
+      "placeAt": "packages/parcel-geom/src/canary.ts",
+      "expect": [
+        "001-geom-no-framework-imports"
+      ]
+    },
+    {
+      "source": "001-builtin-subpath.ts",
+      "placeAt": "packages/parcel-geom/src/canary.ts",
+      "expect": [
+        "001-geom-no-framework-imports"
+      ]
+    },
+    {
+      "source": "001-builtin-node.ts",
+      "placeAt": "packages/parcel-geom/src/canary.ts",
+      "expect": [
+        "001-geom-no-framework-imports"
+      ]
+    },
+    {
+      "source": "001-dynamic-import.ts",
+      "placeAt": "packages/parcel-geom/src/canary.ts",
+      "expect": [
+        "001-geom-no-framework-imports"
+      ]
+    },
+    {
+      "source": "001-require.ts",
+      "placeAt": "packages/parcel-geom/src/canary.ts",
+      "expect": [
+        "001-geom-no-framework-imports"
+      ]
+    },
+    {
+      "source": "001-reexport.ts",
+      "placeAt": "packages/parcel-geom/src/canary.ts",
+      "expect": [
+        "001-geom-no-framework-imports"
+      ]
+    },
+    {
+      "source": "001-reexport-star.ts",
+      "placeAt": "packages/parcel-geom/src/canary.ts",
+      "expect": [
+        "001-geom-no-framework-imports"
+      ]
+    },
+    {
+      "source": "001-import-equals.ts",
+      "placeAt": "packages/parcel-geom/src/canary.ts",
+      "expect": [
+        "001-geom-no-framework-imports"
+      ]
+    },
+    {
       "source": "001-geom-tsx.tsx",
       "placeAt": "packages/parcel-geom/src/canary.tsx",
-      "expect": ["001-geom-no-tsx"]
+      "expect": [
+        "001-geom-no-tsx"
+      ]
     },
     {
       "source": "002-cast.ts",
       "placeAt": "packages/parcel-editor/src/canary.ts",
-      "expect": ["002-no-cast-to-validpolygon"]
+      "expect": [
+        "002-no-cast-to-validpolygon"
+      ]
     },
     {
       "source": "002-cast.ts",
@@ -34,12 +96,16 @@
     {
       "source": "002-cast.tsx",
       "placeAt": "apps/demo/src/canary.tsx",
-      "expect": ["002-no-cast-to-validpolygon-tsx"]
+      "expect": [
+        "002-no-cast-to-validpolygon-tsx"
+      ]
     },
     {
       "source": "003-random.ts",
       "placeAt": "packages/parcel-geom/src/canary.ts",
-      "expect": ["003-no-math-random-in-geom"]
+      "expect": [
+        "003-no-math-random-in-geom"
+      ]
     },
     {
       "source": "003-random.ts",

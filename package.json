@@ -4,8 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "verify": "vp check && tsc -b && vp test && ast-grep scan && ast-grep test && node scripts/lint-canaries.ts && node scripts/tools/gitleaks.ts",
-    "proof": "node proof/run.ts"
+    "verify": "vp check && tsc -b && node scripts/check-ts-coverage.ts && vp test && ast-grep scan && ast-grep test && node scripts/lint-canaries.ts && node scripts/tools/gitleaks.ts",
+    "proof": "node proof/run.ts",
+    "proof:select": "node scripts/select-proof.ts"
   },
   "devDependencies": {
     "@ast-grep/cli": "0.51.3",

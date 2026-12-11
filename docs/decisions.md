@@ -76,6 +76,31 @@ The live demo runs TanStack Start with server rendering on Cloudflare Workers (F
 - Keep server rendering light. The map and all geometry run in the browser.
 - Watch for 1102 errors after each deploy. If SSR exceeds the CPU limit, serve the demo routes as prerendered or SPA output instead.
 
+## ADR-002: Gate hardening
+
+- Date: 2026-12-11
+- Status: accepted
+
+### Context
+
+A review of the foundation found gaps: gate-guard protected the rules but not the code that runs them, CI always ran one fixed proof scenario, the proof runner could report a pass for a scenario that exited early, and nothing checked that every TypeScript file is type-checked.
+
+### Decision
+
+- gate-guard also covers `proof/` (except `proof/out/`), `scripts/`, `tsconfig*.json` and `vite.config.*`/`vitest.config.*` at any level, `.gitleaks.toml`, `.gitleaksignore` and Oxlint/Oxfmt config files. `package.json` and lockfiles stay label-free, but a change to the root `package.json` `scripts` needs the label: gate-guard reads both versions through the API as data. The path rules live inline in the workflow (it runs base-branch code without a checkout); `scripts/gate-paths.ts` mirrors them and its test runs both copies on the same cases.
+- Proof selection: `scripts/select-proof.ts` maps the PR diff (`git diff --no-renames`, so a rename checks both paths) to scenarios. Each scenario exports `covers` globs, read from the source without running it. Changes under `proof/` or `packages/`, and any non-docs path no scenario covers, select all scenarios. Removing a scenario that exists on the base fails unless the PR has the `gate-change` label. Pushes to main run all scenarios.
+- The runner fails closed: each scenario runs in its own Node process with a timeout. The runner deletes the scenario output first and passes only if the process exits 0 and leaves a `summary.json` from this run (matching run id) with `completed: true`. Otherwise it writes a failed summary with `completed: false`.
+- Scenarios register teardown with `onCleanup`; a teardown error fails the scenario.
+- Rule 001 also bans `import x = require()`, non-literal `import()` arguments and the runtime globals `process`, `require`, `Buffer`, `fetch`, `self`, `navigator`, `localStorage`, `sessionStorage` and `XMLHttpRequest`. New canaries cover bare and `node:` built-ins, subpaths, dynamic `import()`, `require()`, re-exports and import-equals.
+- `scripts/check-ts-coverage.ts` (in `verify`, after `tsc -b`) walks the project references from the root `tsconfig.json` and fails if a tracked or new `.ts`/`.tsx`/`.mts`/`.cts` file outside `lint/canaries/` is in no project.
+
+### Consequences
+
+- PRs that add a package `tsconfig.json` or `vite.config.ts` need the `gate-change` label.
+- A new package must be referenced from the root `tsconfig.json`, or `verify` fails.
+- A new scenario must export `covers`; docs-only PRs run no scenario and upload no proof artifact.
+- The CI proof job reads the label at the time of the push; adding the label later needs a re-run.
+
 ## Rejected agent changes
 
 Agent changes that a gate or review rejected, with the check that caught them.
