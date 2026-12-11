@@ -696,6 +696,7 @@ function updateCutPoints(
   next: readonly GridPoint[],
 ): { state: EditorState; preview: PlanPreview | null } {
   if (d.kind === 'cutting') {
+    if (next.length === 0) return { state: { ...state, draft: NO_DRAFT }, preview: null };
     const preview = cutPreview(state.document.parcels, d.targetId, next);
     return { state: { ...state, draft: { ...d, points: next, preview } }, preview };
   }

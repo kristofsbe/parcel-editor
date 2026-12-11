@@ -358,6 +358,240 @@ describe('ParcelEditor: shortcuts inside fields', () => {
     await userEvent.keyboard('{Escape}');
     await vi.waitFor(() => expect(ui!.status()).toBe('Split plan cancelled.'));
   });
+
+  test('Enter in CommitInput or Add-point form never finishes a cut; Enter on canvas does; Ctrl+Z/Cmd+Z in cut-point field keeps document', async () => {
+    const spy = checkedOnChange();
+    ui = await renderEditor({ defaultValue: valueOf(field), onChange: spy.onChange }, view);
+    await userEvent.click(page.getByRole('button', { name: 'Select Field' }));
+    await userEvent.fill(page.getByLabelText('Name of Field'), 'Renamed');
+    await userEvent.keyboard('{Enter}');
+    await vi.waitFor(() => expect(names(ui!.host)).toEqual(['Renamed']));
+
+    await userEvent.click(page.getByRole('radio', { name: 'Cut line' }));
+    // Place 2 valid points (already a valid 2-piece cut!).
+    for (const [east, north] of [
+      ['650050.000', '669995.000'],
+      ['650050.000', '670045.000'],
+    ] as const) {
+      await userEvent.fill(page.getByLabelText('East (m)', { exact: true }), east);
+      await userEvent.fill(page.getByLabelText('North (m)', { exact: true }), north);
+      await userEvent.keyboard('{Enter}');
+      await vi.waitFor(() => expect(ui!.status()).toMatch(/^Cut point \d placed\./));
+    }
+    expect(names(ui.host)).toEqual(['Renamed']);
+
+    // Pressing Enter in empty Add-point form validates form only, does not finish cut.
+    const addEast = page.getByLabelText('East (m)', { exact: true });
+    await userEvent.click(addEast);
+    await userEvent.keyboard('{Enter}');
+    await vi.waitFor(() => expect(addEast.element().getAttribute('aria-invalid')).toBe('true'));
+    expect(names(ui.host)).toEqual(['Renamed']);
+
+    // Pressing Enter in a cut-point CommitInput (both dirty and clean) does not finish cut.
+    const pt1East = page.getByLabelText('East of cut point 1 in metres');
+    await userEvent.fill(pt1East, '650045.000');
+    await userEvent.keyboard('{Enter}');
+    await vi.waitFor(() => expect(ui!.status()).toMatch(/^Cut point 1 moved\. Preview: 2 pieces/));
+    expect(names(ui.host)).toEqual(['Renamed']);
+    // Clean Enter in same CommitInput also does not finish cut.
+    await userEvent.keyboard('{Enter}');
+    expect(names(ui.host)).toEqual(['Renamed']);
+
+    // Typing in a cut-point CommitInput + Ctrl+Z / Meta+Z does not undo the document rename.
+    await userEvent.fill(pt1East, '650048.000');
+    await userEvent.keyboard('{Control>}z{/Control}');
+    expect(names(ui.host)).toEqual(['Renamed']);
+    await userEvent.fill(pt1East, '650049.000');
+    await userEvent.keyboard('{Meta>}z{/Meta}');
+    expect(names(ui.host)).toEqual(['Renamed']);
+    // Restore clean value if the OS did not natively undo the text fill on Meta+Z.
+    if ((pt1East.element() as HTMLInputElement).value !== '650045.000') {
+      await userEvent.keyboard('{Escape}');
+    }
+    expect((pt1East.element() as HTMLInputElement).value).toBe('650045.000');
+
+    // Pressing Enter in a parcel corner CommitInput (clean) does not finish cut.
+    const cornerEast = ui.host.querySelector<HTMLInputElement>('input[id*="-corner-0-east"]');
+    if (cornerEast === null) throw new Error('no corner input');
+    cornerEast.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(names(ui.host)).toEqual(['Renamed']);
+
+    // Pressing Enter on the map canvas finishes the cut.
+    ui.canvas.focus();
+    await userEvent.keyboard('{Enter}');
+    await vi.waitFor(() => expect(ui!.status()).toMatch(/^Renamed split into 2 pieces:/));
+    expect(names(ui.host)).toEqual(['Renamed.1', 'Renamed.2']);
+  });
+
+  test('Escape with committed plan lines and a pending line clears pending line first, then cancels plan', async () => {
+    ui = await renderEditor({ defaultValue: valueOf(field) }, view);
+    await userEvent.click(page.getByRole('button', { name: 'Select Field' }));
+    await userEvent.click(page.getByRole('button', { name: 'Start split plan' }));
+
+    for (const [east, north] of [
+      ['650030.000', '669995.000'],
+      ['650030.000', '670045.000'],
+    ] as const) {
+      await userEvent.fill(page.getByLabelText('East (m)', { exact: true }), east);
+      await userEvent.fill(page.getByLabelText('North (m)', { exact: true }), north);
+      await userEvent.click(page.getByRole('button', { name: 'Add point', exact: true }));
+    }
+    await userEvent.click(page.getByRole('button', { name: 'Finish line', exact: true }));
+    await vi.waitFor(() => expect(ui!.status()).toMatch(/^Split plan: 1 line, 2 pieces:/));
+
+    // Add 2 points to a second pending line.
+    for (const [east, north] of [
+      ['650070.000', '669995.000'],
+      ['650070.000', '670045.000'],
+    ] as const) {
+      await userEvent.fill(page.getByLabelText('East (m)', { exact: true }), east);
+      await userEvent.fill(page.getByLabelText('North (m)', { exact: true }), north);
+      await userEvent.click(page.getByRole('button', { name: 'Add point', exact: true }));
+    }
+    await vi.waitFor(() => expect(ui!.host.textContent).toContain('2 points placed.'));
+
+    // First Escape clears pendingLine and keeps committed line 1.
+    await userEvent.keyboard('{Escape}');
+    await vi.waitFor(() => expect(ui!.status()).toBe('Cut line cancelled.'));
+    expect(ui.host.textContent).toContain('0 points placed.');
+    expect(ui.host.textContent).toContain('Line 1 (2 points):');
+    expect(page.getByRole('heading', { name: 'Split plan for Field' }).query()).not.toBeNull();
+
+    // Second Escape cancels the split plan.
+    await userEvent.keyboard('{Escape}');
+    await vi.waitFor(() => expect(ui!.status()).toBe('Split plan cancelled.'));
+    expect(page.getByRole('heading', { name: 'Split plan for Field' }).query()).toBeNull();
+  });
+});
+
+describe('ParcelEditor: committed plan line and active cut edge cases', () => {
+  test('editing a committed plan line into an invalid or duplicate cut, or removing from a 2-point line, is refused inline and announced', async () => {
+    ui = await renderEditor({ defaultValue: valueOf(field) }, view);
+    await userEvent.click(page.getByRole('button', { name: 'Select Field' }));
+    await userEvent.click(page.getByRole('button', { name: 'Start split plan' }));
+
+    const addLine = async (pts: readonly (readonly [string, string])[]): Promise<void> => {
+      for (const [east, north] of pts) {
+        await userEvent.fill(page.getByLabelText('East (m)', { exact: true }), east);
+        await userEvent.fill(page.getByLabelText('North (m)', { exact: true }), north);
+        await userEvent.click(page.getByRole('button', { name: 'Add point', exact: true }));
+      }
+      await userEvent.click(page.getByRole('button', { name: 'Finish line', exact: true }));
+    };
+
+    // Line 1: 4-point bent polyline; Line 2: 2-point straight line; Line 3: 2-point line near Line 2.
+    await addLine([
+      ['650020.000', '669995.000'],
+      ['650040.000', '670015.000'],
+      ['650020.000', '670025.000'],
+      ['650040.000', '670045.000'],
+    ]);
+    await addLine([
+      ['650070.000', '669995.000'],
+      ['650070.000', '670045.000'],
+    ]);
+    await addLine([
+      ['650070.000', '669995.000'],
+      ['650085.000', '670045.000'],
+    ]);
+    await vi.waitFor(() => expect(ui!.status()).toMatch(/^Split plan: 3 lines,/));
+
+    // Open line 1 point editor: move point 1 inside the parcel -> endpoint-inside refused.
+    await userEvent.click(page.getByText('Edit points of line 1'));
+    const l1p1North = page.getByLabelText('North of line 1 point 1 in metres');
+    await userEvent.fill(l1p1North, '670010.000');
+    await userEvent.keyboard('{Enter}');
+    await vi.waitFor(() =>
+      expect(ui!.alert()).toBe(
+        'Coordinate not changed (line 1): a cut line must start and end outside the parcel or on its edge.',
+      ),
+    );
+    expect(l1p1North.element().getAttribute('aria-invalid')).toBe('true');
+    await userEvent.keyboard('{Escape}');
+
+    // Move line 1 point 4 north to 669995 -> crosses segment 1-2 -> self-crossing refused.
+    const l1p4North = page.getByLabelText('North of line 1 point 4 in metres');
+    await userEvent.fill(l1p4North, '669995.000');
+    await userEvent.keyboard('{Enter}');
+    await vi.waitFor(() =>
+      expect(ui!.alert()).toBe(
+        'Coordinate not changed (line 1): the cut line crosses or touches itself.',
+      ),
+    );
+    expect(l1p4North.element().getAttribute('aria-invalid')).toBe('true');
+    await userEvent.keyboard('{Escape}');
+
+    // Open line 3 point editor: move point 2 east to 650070 -> duplicate of line 2 refused.
+    await userEvent.click(page.getByText('Edit points of line 3'));
+    const l3p2East = page.getByLabelText('East of line 3 point 2 in metres');
+    await userEvent.fill(l3p2East, '650070.000');
+    await userEvent.keyboard('{Enter}');
+    await vi.waitFor(() =>
+      expect(ui!.alert()).toBe(
+        'Coordinate not changed (line 3): two lines cut along the same path.',
+      ),
+    );
+    expect(l3p2East.element().getAttribute('aria-invalid')).toBe('true');
+    await userEvent.keyboard('{Escape}');
+
+    // Removing a point from 2-point committed line 3 is refused inline and announced.
+    const removeL3P1 = page.getByRole('button', { name: 'Remove line 3 point 1', exact: true });
+    await userEvent.click(removeL3P1);
+    const countText = 'Point not removed: a cut line needs 2 to 64 points.';
+    await vi.waitFor(() => expect(ui!.alert()).toBe(countText));
+    const planRegion = page.getByRole('region', { name: 'Split plan for Field' }).element();
+    expect(planRegion.textContent).toContain(countText);
+    expect(active()).toBe(removeL3P1.element());
+    expect(planRegion.textContent).toContain('Line 3 (2 points):');
+  });
+
+  test('switching tools and selecting another parcel while cutting stays consistent; removing last point clears draft', async () => {
+    ui = await renderEditor({ defaultValue: valueOf(field, neighbour) }, view);
+    const { canvas, pixel, host } = ui;
+    const mapDiv = () => host.querySelector('[data-mode]')?.getAttribute('data-mode');
+
+    await userEvent.click(page.getByRole('button', { name: 'Select Field' }));
+    await userEvent.click(page.getByRole('radio', { name: 'Cut line' }));
+    await userEvent.click(canvas, { position: pixel(m(50, -5)) });
+    await vi.waitFor(() => expect(ui!.status()).toBe('Cut point 1 placed.'));
+
+    // Clicking the same first point again does not crash or finish with 1 point.
+    await userEvent.click(canvas, { position: pixel(m(50, -5)) });
+    await vi.waitFor(() => expect(ui!.alert()).toBe('Point not placed: nothing would change.'));
+    expect(host.textContent).toContain('1 point placed.');
+    expect(names(host)).toEqual(['Field', 'Neighbour']);
+
+    // Switch to Select a parcel: map switches back to static and clicks select Neighbour.
+    await userEvent.click(page.getByRole('radio', { name: 'Select a parcel' }));
+    expect(mapDiv()).toBe('static');
+    await userEvent.click(canvas, { position: pixel(m(120, 20)) });
+    await vi.waitFor(() => expect(ui!.status()).toMatch(/^Neighbour selected,/));
+    // Open cut draft for Field stays visible so the user can finish or cancel it.
+    expect(page.getByRole('heading', { name: 'Cut line for Field' }).query()).not.toBeNull();
+
+    // Switch to Draw a parcel: map switches to polygon, Drawing panel appears, draft-open refuses corner.
+    await userEvent.click(page.getByRole('radio', { name: 'Draw a parcel' }));
+    expect(mapDiv()).toBe('polygon');
+    expect(page.getByRole('heading', { name: 'Drawing' }).query()).not.toBeNull();
+    await userEvent.click(canvas, { position: pixel(m(10, 60)) });
+    await vi.waitFor(() =>
+      expect(ui!.alert()).toBe(
+        'Corner not placed: finish or cancel the current drawing or plan first.',
+      ),
+    );
+
+    // Removing the only cut point clears the cutting draft and keeps focus inside the editor.
+    await userEvent.click(page.getByRole('button', { name: 'Remove last point', exact: true }));
+    await vi.waitFor(() => expect(ui!.status()).toBe('Last cut point removed. 0 points left.'));
+    expect(page.getByRole('heading', { name: 'Cut line for Field' }).query()).toBeNull();
+    expect(active()).not.toBe(document.body);
+    expect(host.contains(active())).toBe(true);
+
+    // Drawing now works cleanly with no stale cutting draft.
+    await userEvent.click(canvas, { position: pixel(m(10, 60)) });
+    await vi.waitFor(() => expect(ui!.status()).toBe('Corner 1 placed.'));
+  });
 });
 
 describe('ParcelEditor: focus after actions (keyboard only)', () => {
@@ -462,6 +696,46 @@ describe('ParcelEditor: shared edges through the UI', () => {
     const [f, g] = doc.document.parcels;
     expect(vertices(f!.polygon)).toContainEqual(m(100, 50));
     expect(vertices(g!.polygon)).toContainEqual(m(100, 50));
+  });
+
+  test('bent cut through a shared edge gives the neighbour the exact snap point and never a bend point', async () => {
+    const spy = checkedOnChange();
+    ui = await renderEditor(
+      { defaultValue: valueOf(field, neighbour), onChange: spy.onChange },
+      view,
+    );
+    await userEvent.click(page.getByRole('button', { name: 'Select Field' }));
+    await userEvent.click(page.getByRole('radio', { name: 'Cut line' }));
+
+    // Enter south edge at (50, -5), bend inside Field at (60, 20), exit across shared east edge x=100 into Neighbour at (110, 20).
+    for (const [east, north] of [
+      ['650050.000', '669995.000'],
+      ['650060.000', '670020.000'],
+      ['650110.000', '670020.000'],
+    ] as const) {
+      await userEvent.fill(page.getByLabelText('East (m)', { exact: true }), east);
+      await userEvent.fill(page.getByLabelText('North (m)', { exact: true }), north);
+      await userEvent.click(page.getByRole('button', { name: 'Add point', exact: true }));
+    }
+    await vi.waitFor(() => expect(ui!.status()).toMatch(/^Cut point 3 placed\. Preview: 2 pieces/));
+    await userEvent.click(page.getByRole('button', { name: 'Finish line', exact: true }));
+    await vi.waitFor(() => expect(spy.values).toHaveLength(1));
+
+    const doc = fromValue(spy.values[0]);
+    if (!doc.ok) throw new Error(doc.reason);
+    const p1 = doc.document.parcels.find((p) => p.name === 'Field.1');
+    const p2 = doc.document.parcels.find((p) => p.name === 'Field.2');
+    const n = doc.document.parcels.find((p) => p.name === 'Neighbour');
+    if (p1 === undefined || p2 === undefined || n === undefined) throw new Error('missing parcels');
+    // Both pieces carry the interior bend point (60, 20) and shared boundary snap point (100, 20).
+    expect(vertices(p1.polygon)).toContainEqual(m(60, 20));
+    expect(vertices(p2.polygon)).toContainEqual(m(60, 20));
+    expect(vertices(p1.polygon)).toContainEqual(m(100, 20));
+    expect(vertices(p2.polygon)).toContainEqual(m(100, 20));
+    // Neighbour gets the exact boundary snap point (100, 20) and never the bend or exterior point.
+    expect(vertices(n.polygon)).toContainEqual(m(100, 20));
+    expect(vertices(n.polygon)).not.toContainEqual(m(60, 20));
+    expect(vertices(n.polygon)).not.toContainEqual(m(110, 20));
   });
 });
 

@@ -96,14 +96,28 @@ process.stdout.write(JSON.stringify({ html, hasSelf: typeof self !== 'undefined'
     expect(html).not.toContain('<canvas');
   });
 
-  test('the stylesheet import type-checks without bundler CSS types', () => {
+  test('the stylesheet import and CutLine commands type-check without bundler CSS types', () => {
     writeFileSync(
       join(consumer, 'main.tsx'),
       [
         "import '@kristofsbe/parcel-editor/styles.css';",
-        "import { ParcelEditor, type ParcelEditorValueInput } from '@kristofsbe/parcel-editor';",
+        "import { createEditorState, ParcelEditor, reduce, type Command, type Draft, type ParcelEditorValueInput } from '@kristofsbe/parcel-editor';",
         "const value: ParcelEditorValueInput = { type: 'FeatureCollection', features: [] };",
         'export const editor = <ParcelEditor value={value} />;',
+        'const cmds: Command[] = [',
+        "  { type: 'cut', line: [[650_000_000, 670_000_000], [650_010_000, 670_005_000], [650_020_000, 670_000_000]] },",
+        "  { type: 'placeCutPoint', point: [650_000_000, 670_000_000] },",
+        "  { type: 'setCutPointCoordinate', index: 0, point: [650_001_000, 670_000_000] },",
+        "  { type: 'insertCutPoint', index: 0 },",
+        "  { type: 'removeCutPoint', index: 0 },",
+        "  { type: 'removeLastCutPoint' },",
+        "  { type: 'finishCutLine' },",
+        "  { type: 'cancelCutLine' },",
+        "  { type: 'setPlanLinePoint', lineIndex: 0, index: 0, point: [650_000_000, 670_000_000] },",
+        "  { type: 'insertPlanLinePoint', lineIndex: 0, index: 0 },",
+        "  { type: 'removePlanLinePoint', lineIndex: 0, index: 0 },",
+        '];',
+        'export const draft: Draft = reduce(createEditorState(), cmds[0]!).state.draft;',
         '',
       ].join('\n'),
     );
