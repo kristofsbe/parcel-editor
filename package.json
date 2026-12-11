@@ -9,7 +9,10 @@
     "proof": "node proof/run.ts",
     "proof:select": "node scripts/select-proof.ts",
     "mutation": "vp run @kristofsbe/parcel-geom#mutation && node scripts/check-critical-mutants.ts packages/parcel-geom/reports/mutation/mutation.json packages/parcel-geom/mutation/thresholds.json",
-    "test:long": "vp run @kristofsbe/parcel-geom#test:long"
+    "test:long": "vp run @kristofsbe/parcel-geom#test:long",
+    "demo:dev": "pnpm --dir apps/demo run dev",
+    "demo:build": "pnpm --dir apps/demo run build",
+    "demo:preview": "pnpm --dir apps/demo run preview"
   },
   "devDependencies": {
     "@ast-grep/cli": "0.51.3",

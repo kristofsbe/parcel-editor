@@ -4,6 +4,7 @@
   "references": [
     { "path": "./tsconfig.repo.json" },
     { "path": "./packages/parcel-geom" },
-    { "path": "./packages/parcel-editor" }
+    { "path": "./packages/parcel-editor" },
+    { "path": "./apps/demo" }
   ]
 }

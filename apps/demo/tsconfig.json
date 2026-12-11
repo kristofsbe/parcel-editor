@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2024", "dom", "dom.iterable"],
+    // Bundled by Vite; the editor's dependencies need bundler resolution (ADR-006).
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    // Resolve the workspace packages to their TypeScript source (ADR-005).
+    "customConditions": ["@kristofsbe/source"],
+    "jsx": "react-jsx",
+    "types": ["vite-plus/client", "vite-plus/test/browser-playwright"],
+    "tsBuildInfoFile": "node_modules/.cache/tsbuildinfo/demo.tsbuildinfo"
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "*.config.ts"]
+}
