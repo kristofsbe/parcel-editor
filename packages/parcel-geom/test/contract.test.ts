@@ -130,6 +130,27 @@ describe('fixtures contract', () => {
     expect(grid.wgs84.crossEngine.toleranceDeg).toBe(2e-9);
   });
 
+  it('grid.json and the README state the 0.1.2 per-line plan check, with a case for each line reason', () => {
+    const rule =
+      'plan-line-invalid runs the full single-cut check (snap validity and minimum area included) on each line alone before the plan is judged as a whole.';
+    const grid = readJson('grid.json') as { checkOrder: { description: string } };
+    expect(grid.checkOrder.description).toContain(rule);
+    const readme = readFileSync(join(FIXTURES_DIR, 'README.md'), 'utf8');
+    expect(readme).toContain(rule.replace('plan-line-invalid', '`plan-line-invalid`'));
+    const plan = readJson('split-plan.json') as {
+      cases: { id: string; expected: { reason?: string; lineReason?: string } }[];
+    };
+    const reasonOf = (id: string) => plan.cases.find((c) => c.id === id)?.expected;
+    expect(reasonOf('sliver-line-refuses-plan')).toMatchObject({
+      reason: 'plan-line-invalid',
+      lineReason: 'piece-below-minimum-area',
+    });
+    expect(reasonOf('snap-collapsing-line-refuses-plan')).toMatchObject({
+      reason: 'plan-line-invalid',
+      lineReason: 'cut-snap-invalid',
+    });
+  });
+
   it('the schema checker rejects a broken case', () => {
     const bad = {
       version: '0.1.0',
