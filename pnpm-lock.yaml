@@ -206,12 +206,12 @@ importers:
 
   packages/parcel-editor:
     dependencies:
-      '@kristofsbe/parcel-geom':
-        specifier: workspace:*
-        version: link:../parcel-geom
       maplibre-gl:
         specifier: 6.22.0
         version: 6.22.0(@types/react@19.3.3)(react@19.3.1)
+      proj4:
+        specifier: 2.23.0
+        version: 2.23.0
       terra-draw:
         specifier: 1.40.0
         version: 1.40.0
@@ -222,6 +222,9 @@ importers:
       '@guidepup/virtual-screen-reader':
         specifier: 0.32.1
         version: 0.32.1
+      '@kristofsbe/parcel-geom':
+        specifier: workspace:*
+        version: link:../parcel-geom
       '@tailwindcss/vite':
         specifier: 4.3.5
         version: 4.3.5(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0))

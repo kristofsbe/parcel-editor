@@ -304,7 +304,7 @@ function DivideForm({ editor, parcel }: { editor: EditorController; parcel: Parc
           {radio('equal-parts', UI.divideEqual)}
           {radio('split-off', UI.divideSplitOff)}
         </fieldset>
-        <div className={css.row}>
+        <div className="pe:flex pe:flex-wrap pe:items-start pe:gap-2">
           <Field
             id={id('divide', 'amount')}
             label={mode === 'split-off' ? UI.divideArea : UI.divideParts}

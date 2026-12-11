@@ -22,6 +22,45 @@ export default defineConfig({
       'axe-core',
     ],
   },
+  // Library build, part 1 (`vp pack`, tsdown): JavaScript and bundled types.
+  // parcel-geom is bundled in (it is not on npm); React stays a peer and the
+  // map libraries and proj4 stay dependencies. See ADR-006.
+  pack: {
+    entry: ['src/index.ts'],
+    platform: 'browser',
+    format: 'esm',
+    target: 'es2022',
+    // tsconfig.build.json resolves parcel-geom to its dist (built first by the
+    // `build` script), so its declarations are bundled as they are.
+    tsconfig: 'tsconfig.build.json',
+    dts: true,
+    clean: true,
+    deps: {
+      alwaysBundle: ['@kristofsbe/parcel-geom'],
+      // Nothing else from node_modules may end up in the bundle.
+      onlyBundle: [],
+      onlyImport: [
+        'react',
+        'react-dom',
+        'maplibre-gl',
+        'terra-draw',
+        'terra-draw-maplibre-gl-adapter',
+        'proj4',
+      ],
+      dts: { alwaysBundle: ['@kristofsbe/parcel-geom'] },
+    },
+  },
+  // Library build, part 2 (`vp build`): the component CSS, compiled by Tailwind
+  // with MapLibre's CSS included, so hosts need no Tailwind.
+  build: {
+    outDir: 'dist',
+    emptyOutDir: false,
+    copyPublicDir: false,
+    rolldownOptions: {
+      input: { styles: 'src/styles.css' },
+      output: { assetFileNames: '[name][extname]' },
+    },
+  },
   test: {
     name: 'browser:parcel-editor',
     include: ['src/**/*.browser.test.{ts,tsx}'],

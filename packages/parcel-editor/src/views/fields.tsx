@@ -8,7 +8,7 @@ export const css = {
   button: `pe:inline-flex pe:items-center pe:gap-1 pe:rounded pe:border pe:border-solid pe:border-gray-500 pe:bg-white pe:px-3 pe:py-1.5 pe:text-sm pe:font-medium pe:text-gray-900 pe:cursor-pointer pe:hover:bg-gray-100 pe:aria-disabled:cursor-not-allowed pe:aria-disabled:text-gray-500 pe:aria-disabled:bg-gray-50 pe:aria-pressed:bg-blue-50 pe:aria-pressed:border-blue-700 ${focus}`,
   primary: `pe:inline-flex pe:items-center pe:gap-1 pe:rounded pe:border pe:border-solid pe:border-blue-800 pe:bg-blue-700 pe:px-3 pe:py-1.5 pe:text-sm pe:font-semibold pe:text-white pe:cursor-pointer pe:hover:bg-blue-800 pe:aria-disabled:cursor-not-allowed pe:aria-disabled:bg-gray-500 pe:aria-disabled:border-gray-600 ${focus}`,
   danger: `pe:inline-flex pe:items-center pe:gap-1 pe:rounded pe:border pe:border-solid pe:border-red-700 pe:bg-white pe:px-3 pe:py-1.5 pe:text-sm pe:font-medium pe:text-red-800 pe:cursor-pointer pe:hover:bg-red-50 ${focus}`,
-  input: `pe:w-full pe:min-w-0 pe:rounded pe:border pe:border-solid pe:border-gray-500 pe:bg-white pe:px-2 pe:py-1 pe:text-sm pe:text-gray-900 pe:aria-invalid:border-red-700 pe:aria-invalid:border-2 ${focus}`,
+  input: `pe:box-border pe:w-full pe:min-w-0 pe:rounded pe:border pe:border-solid pe:border-gray-500 pe:bg-white pe:px-2 pe:py-1 pe:text-sm pe:text-gray-900 pe:aria-invalid:border-red-700 pe:aria-invalid:border-2 ${focus}`,
   number: 'pe:font-mono pe:tabular-nums',
   label: 'pe:block pe:text-sm pe:font-medium pe:text-gray-900',
   hint: 'pe:text-sm pe:text-gray-700',

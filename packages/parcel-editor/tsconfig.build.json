@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  // Library build (`vp pack`): resolve @kristofsbe/parcel-geom to its built
+  // dist (types included) instead of its source, and leave out tests.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "customConditions": [],
+    "types": ["vite-plus/client"],
+    "composite": false,
+    "noEmit": false,
+    "declaration": true,
+    "rootDir": "src",
+    "tsBuildInfoFile": null
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx"],
+  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/test/**", "src/state/test/**"]
+}
