@@ -101,6 +101,56 @@ A review of the foundation found gaps: gate-guard protected the rules but not th
 - A new scenario must export `covers`; docs-only PRs run no scenario and upload no proof artifact.
 - The CI proof job reads the label at the time of the push; adding the label later needs a re-run.
 
+## Spike 9: grid and topology rule for a cut next to a neighbour (parcel-geom side)
+
+Date: 2026-12-11. Status: PASS.
+
+### Rule
+
+`cutInSet` and `splitPlanInSet` in `packages/parcel-geom/src/topology.ts`:
+
+1. Each line is checked as a cut of the original target (same validator as `cut`).
+2. Each exact point where a cut meets the target boundary (not at a vertex) is computed once, as a rational.
+3. Conforming step: where a neighbour shares only part of an edge, the end points of the shared part are inserted into both edges first. They are grid points on the edge, so nothing moves.
+4. The point is snapped once (per axis `floor(v + 1/2)`, computed exactly) and inserted into the target and every neighbour whose edge contains it, in the same command.
+5. The resulting set is validated: every polygon valid, no interiors intersect, pieces tile the parent with its inserted vertices exactly.
+
+### Finding
+
+Inserting the snapped vertex into both parcels is not enough at a T-junction (fixture `partly-shared-slanted-edge`): the snapped point lies 0.3 mm off the line and the two remaining sub-edges diverge, which leaves a sliver overlap or gap. Step 3 fixes it.
+
+### Evidence
+
+- `fixtures/neighbour-cut.json`: 10 cases with hand-computed areas, all pass.
+- `test/topology.property.test.ts`: jittered conforming grids and brick tilings with slanted, partly shared edges; random cuts and 1-3 line plans; no overlaps, shared edges identical, rule holds, area changes only by snapped vertices on unshared edges. 10,000 runs each in `test:long`.
+- Removing step 3 fails the T-junction fixture and both tiling properties; removing neighbour insertion fails 5 fixtures and all 4 topology properties.
+
+### Limits
+
+- Input sets must not overlap (`set-overlap`); gaps already in the input are not detected.
+- `snap()` to an edge rounds the foot point to the grid, so a new neighbour drawn against a slanted edge does not share it exactly. Vertex snapping does.
+- The JTS side of spike 9 belongs to parcel-service.
+
+## ADR-003: Release assets and the shared contract
+
+Date: 2026-12-11. Status: accepted.
+
+### Context
+
+parcel-service (Java) and alert-fanout pin parcel-editor outputs by release URL and sha256, with no npm publish and no Node in the Java build.
+
+### Decision
+
+- A tag `vX.Y.Z` runs `.github/workflows/release.yml`: `vp run proof all --seed 1`, then `scripts/release-assets.ts`, then `gh release create`.
+- Assets: `results.json` (parcel-geom over the fixture corpus), `parcel-fixtures-X.Y.Z.tar.gz`, one `pnpm pack` tarball per non-private package, `proof-pack-vX.Y.Z.zip` and `SHA256SUMS`.
+- The tag must equal `fixtures/VERSION` and every packed package version.
+- The fixtures tarball is written in-process (ustar, sorted names, zero mtime and owner), so it does not depend on GNU tar and a rebuild of one commit gives the same tar bytes.
+- The shared rules (grid, snapping, shared-edge rule, WGS84 round trip, split conservation, reason codes) live in `fixtures/grid.json`, the schemas and `fixtures/README.md`.
+
+### Consequences
+
+- Changing a fixture or a rule means a new fixtures version and a new release; consumers move by changing URL and hash.
+
 ## Rejected agent changes
 
 Agent changes that a gate or review rejected, with the check that caught them.
