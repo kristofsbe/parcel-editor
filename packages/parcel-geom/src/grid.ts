@@ -6,8 +6,15 @@
 /** A point on the grid: [x (easting), y (northing)] in integer millimetres. */
 export type GridPoint = readonly [x: number, y: number];
 
-/** A straight cut line given by two grid endpoints. */
+/** A straight segment given by two grid end points (an edge, or a straight cut line). */
 export type GridLine = readonly [GridPoint, GridPoint];
+
+/**
+ * A cut line: a polyline of 2 to GRID.cutLineMaxPoints grid points. The ends
+ * may lie outside the parcel; bend points may lie inside. A GridLine is a cut
+ * line of two points.
+ */
+export type CutLine = readonly GridPoint[];
 
 export interface Extent {
   readonly minX: number;
@@ -23,6 +30,8 @@ export const GRID = {
   extent: { minX: 500_000_000, minY: 500_000_000, maxX: 810_000_000, maxY: 760_000_000 },
   /** Default minimum piece area for cuts, split plans and divide: 1 m². */
   minAreaMm2Default: 1_000_000,
+  /** Most points a cut line may have (as given, before repeated points are dropped). */
+  cutLineMaxPoints: 64,
   /** Decimal places of WGS84 degrees produced by fromGrid(). */
   wgs84Decimals: 9,
   /** Divide-by-area tolerance: max(floor, perimeter in mm × factor in mm). */
@@ -46,9 +55,12 @@ export function isGridPoint(p: unknown): p is GridPoint {
   );
 }
 
-/** True when l is an array of exactly two grid points. Accepts any value; never throws. */
-export function isGridLine(l: unknown): l is GridLine {
-  return Array.isArray(l) && l.length === 2 && isGridPoint(l[0]) && isGridPoint(l[1]);
+/** True when l is an array of grid points (any length). Accepts any value; never throws. */
+export function isPointList(l: unknown): l is readonly GridPoint[] {
+  if (!Array.isArray(l)) return false;
+  // A plain loop, not every(): every() skips the holes of a sparse array.
+  for (let i = 0; i < l.length; i++) if (!isGridPoint(l[i])) return false;
+  return true;
 }
 
 /**

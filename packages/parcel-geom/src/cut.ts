@@ -1,17 +1,20 @@
 /**
- * cut(): one straight line splits a parcel into exactly two pieces, or is
- * refused with a reason. Checks, in order: line endpoints on the grid and in
- * the extent, line not degenerate, no endpoint strictly inside, no overlap
- * with a boundary edge, exactly one chord through the interior, valid pieces
- * after snapping, minimum area.
+ * cut(): one cut line (a polyline of 2 to 64 grid points) splits a parcel into
+ * exactly two pieces, or is refused with a reason. The line must cross the
+ * boundary exactly twice, stay strictly inside in between and not cross or
+ * touch itself; its ends may stick out and are trimmed to the boundary. Bend
+ * points inside the parcel become vertices of both pieces. Checks, in
+ * grid.json checkOrder.cut order: shape, point count, extent, not degenerate,
+ * simple, ends not inside, no overlap with a boundary edge, exactly one
+ * stretch through the interior, valid pieces after snapping, minimum area.
  *
- * The line and the options are user input: a malformed line (not two points of
- * two safe integers) is refused with non-integer-coordinate, and options that
- * are not an object fall back to the defaults. The polygon must come from
- * validate().
+ * The line and the options are user input: a malformed line (not a list of
+ * points of two safe integers) is refused with non-integer-coordinate, and
+ * options that are not an object fall back to the defaults. The polygon must
+ * come from validate().
  */
 import { arrange, chordOf, CHORD_REASONS, minArea2Of, type InsertedVertex } from './arrangement.ts';
-import { GRID, minAreaOption, type GridLine } from './grid.ts';
+import { GRID, minAreaOption, type CutLine } from './grid.ts';
 import { vertices, type ValidPolygon } from './validate.ts';
 
 export const CUT_REASONS = [
@@ -39,7 +42,7 @@ export type CutResult =
     }
   | { readonly ok: false; readonly reason: CutReason; readonly detail: string };
 
-export function cut(polygon: ValidPolygon, line: GridLine, options: CutOptions = {}): CutResult {
+export function cut(polygon: ValidPolygon, line: CutLine, options: CutOptions = {}): CutResult {
   const ring = vertices(polygon);
   const chord = chordOf(ring, line);
   if (!chord.ok) return chord;

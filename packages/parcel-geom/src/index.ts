@@ -1,5 +1,5 @@
 export { GRID, comparePoints, compareRings, inExtent, isGridPoint, samePoint } from './grid.ts';
-export type { Extent, GridLine, GridPoint } from './grid.ts';
+export type { CutLine, Extent, GridLine, GridPoint } from './grid.ts';
 
 export { validate, vertices, VALIDATE_REASONS } from './validate.ts';
 export type { ValidateReason, ValidateResult, ValidPolygon } from './validate.ts';
