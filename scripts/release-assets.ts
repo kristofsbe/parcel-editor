@@ -1,0 +1,106 @@
+/**
+ * Usage: node scripts/release-assets.ts <tag> <out-dir>
+ *
+ * Builds the release assets other repos pin by URL + sha256:
+ * - results.json: parcel-geom's output over the fixture corpus
+ * - parcel-fixtures-<version>.tar.gz: the fixtures/ directory
+ * - <package>-<version>.tgz: `pnpm pack` of every non-private workspace package
+ * - proof-pack-<tag>.zip: proof summaries and reports (when proof/out exists)
+ * - SHA256SUMS
+ *
+ * The tag must be v<version> and match fixtures/VERSION and every packed package version.
+ */
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { isAbsolute, join, relative, resolve } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { listFiles, tarFiles } from './lib/tar.ts';
+
+const [tag, outArg] = process.argv.slice(2);
+if (tag === undefined || outArg === undefined || !/^v\d+\.\d+\.\d+$/.test(tag)) {
+  process.stderr.write('usage: node scripts/release-assets.ts v<major.minor.patch> <out-dir>\n');
+  process.exit(2);
+}
+const version = tag.slice(1);
+const root = resolve(import.meta.dirname, '..');
+const out = resolve(outArg);
+// Start from an empty folder so stale files never reach SHA256SUMS. Never inside or above the repo.
+const inside = (child: string, parent: string): boolean => {
+  const rel = relative(parent, child);
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+};
+if (inside(root, out) || inside(out, root)) {
+  process.stderr.write('release-assets: out-dir must be outside the repository\n');
+  process.exit(2);
+}
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+
+function run(cmd: string, args: string[], cwd = root): string {
+  return execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
+}
+
+function fail(message: string): never {
+  process.stderr.write(`release-assets: ${message}\n`);
+  process.exit(1);
+}
+
+const fixturesVersion = readFileSync(join(root, 'fixtures/VERSION'), 'utf8').trim();
+if (fixturesVersion !== version) fail(`fixtures/VERSION is ${fixturesVersion}, tag is ${tag}`);
+
+// Workspace packages that ship as tarballs.
+const packed: string[] = [];
+for (const dir of readdirSync(join(root, 'packages')).sort()) {
+  const pkgPath = join(root, 'packages', dir, 'package.json');
+  if (!existsSync(pkgPath)) continue;
+  const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as {
+    name: string;
+    version: string;
+    private?: boolean;
+    scripts?: Record<string, string>;
+  };
+  if (pkg.private === true) continue;
+  if (pkg.version !== version) fail(`${pkg.name} is ${pkg.version}, tag is ${tag}`);
+  const cwd = join(root, 'packages', dir);
+  if (pkg.scripts?.['build'] !== undefined) run('pnpm', ['run', 'build'], cwd);
+  const file = run('pnpm', ['pack', '--pack-destination', out], cwd).trim().split('\n').pop();
+  if (file === undefined || file === '') fail(`pnpm pack printed no file for ${pkg.name}`);
+  packed.push(file);
+}
+
+// results.json over the fixture corpus.
+run('node', [
+  join(root, 'packages/parcel-geom/scripts/gen-results.ts'),
+  join(out, 'results.json'),
+  join(root, 'fixtures'),
+]);
+
+// Fixtures tarball: written in-process (ustar, sorted names, zero mtime and owner) so a
+// rebuild of the same commit gives the same bytes.
+const fixturesTar = `parcel-fixtures-${version}.tar.gz`;
+writeFileSync(
+  join(out, fixturesTar),
+  gzipSync(tarFiles(root, listFiles(root, 'fixtures')), { level: 9 }),
+);
+
+// Proof pack (summaries, reports) when proof output exists.
+const proofOut = join(root, 'proof/out');
+if (existsSync(proofOut)) {
+  run('zip', ['-r', '-X', '-q', join(out, `proof-pack-${tag}.zip`), '.'], proofOut);
+}
+
+// Checksums over every asset.
+const assets = readdirSync(out)
+  .filter((f) => f !== 'SHA256SUMS')
+  .sort();
+const sums = assets
+  .map(
+    (f) =>
+      `${createHash('sha256')
+        .update(readFileSync(join(out, f)))
+        .digest('hex')}  ${f}`,
+  )
+  .join('\n');
+writeFileSync(join(out, 'SHA256SUMS'), `${sums}\n`);
+process.stdout.write(`${sums}\n`);
