@@ -342,7 +342,11 @@ Seven critical mutants survived the existing suite. `packages/parcel-geom/test/b
 
 - The score and floor are per scope; widening the scope means measuring again and setting a new floor.
 - Changing the code under a critical mutant can make its entry stale; the next release then fails until the entry is updated in a `gate-change` PR.
-- Pending: a report-only Bombadil campaign against the demo app in `heavy.yml`, once `apps/demo` is merged.
+- Report-only Bombadil campaign (added 2026-12-11, Spike 2 follow-up): `heavy-bombadil` in `.github/workflows/heavy.yml` (timeout 20 min) installs full Playwright Chromium (`playwright install --with-deps chromium`, no cache because `release.yml` calls `heavy.yml`), builds the demo and runs `node scripts/bombadil.ts --time-limit 180s --out reports/bombadil`.
+  - Why full Chromium instead of `--only-shell`: `playwright`'s `chromium.executablePath()` always points at full Chromium (`chromium-*`), and Bombadil 0.8.1's default `--chrome-variant full` ignores `chrome-headless-shell` with a warning (its `headless-shell` variant is marked experimental). On Linux (`ubuntu-latest`), `scripts/bombadil.ts` passes `--no-sandbox`.
+  - Target and spec: `proof/bombadil/demo-spec.js` (plain `.js`, excluded from Oxlint like `spikes/bombadil/` because `@antithesishq/bombadil` runs via `vp dlx @antithesishq/bombadil@0.8.1` and is not a dependency) exports Bombadil's browser defaults plus four DOM invariants on `/edit/sample`: `main#main` stays rendered without `#error-title`, no `NaN` or `undefined` in `td`/`p`/`li` inside `main`, every parcel row has a name input (non-empty when committed, i.e. not `data-pe-dirty="true"`) and a non-empty measured area cell, and no duplicate element `id`s inside `.pe-root`.
+  - Viewport: `1280x1400` so the parcel table and panels stay visible below the MapLibre canvas (which captures wheel-scroll events over its centre at `1024x768`).
+  - Report size and exit policy: the raw Bombadil trace is written to a temporary directory and deleted after extracting counts; `reports/bombadil/` keeps only `summary.json` and a capped `bombadil.log` (well under 1 MiB), uploaded as `bombadil-report` and downloaded into `reports/bombadil` by `release.yml` for `proof-pack-vX.Y.Z.zip`. Exits 0 on Bombadil exit 0 (clean) or 2 (violations reported); exits non-zero only on harness failure.
 
 ## ADR-008: Demo app (TanStack Start on Cloudflare Workers)
 

@@ -12,10 +12,11 @@ export default defineConfig({
     ],
   },
   lint: {
-    // spikes/bombadil runs with `vp dlx @antithesishq/bombadil`, which is not a dependency.
+    // Bombadil specs run with `vp dlx @antithesishq/bombadil`, which is not a dependency.
     ignorePatterns: [
       'lint/canaries/**',
       'proof/out/**',
+      'proof/bombadil/**',
       'spikes/bombadil/**',
       'apps/demo/src/routeTree.gen.ts',
     ],
