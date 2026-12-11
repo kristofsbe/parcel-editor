@@ -8,6 +8,7 @@ import {
   parseNameStatus,
   scenarioInventory,
   selectScenarios,
+  usesBrowser,
 } from './select-proof.ts';
 
 const head: ScenarioInfo[] = [
@@ -164,5 +165,22 @@ describe('parseCovers', () => {
       const mod = (await import(pathToFileURL(file).href)) as { covers?: unknown };
       expect(parseCovers(readFileSync(file, 'utf8'))).toEqual(mod.covers);
     }
+  });
+});
+
+describe('usesBrowser', () => {
+  it('detects an import of the browser harness or the demo helpers', () => {
+    expect(usesBrowser("import { openDemo } from '../browser.ts';")).toBe(true);
+    expect(usesBrowser("import {\n  status,\n  waitForStatus,\n} from '../demo.ts';")).toBe(true);
+    expect(usesBrowser("import { check } from '../lib.ts';")).toBe(false);
+    expect(usesBrowser("// see '../browser.ts'\nimport { check } from '../lib.ts';")).toBe(false);
+    expect(usesBrowser("import { x } from '../../browser.ts';")).toBe(false);
+  });
+
+  it('marks the real browser scenarios and not smoke', () => {
+    const dir = resolve(import.meta.dirname, '../proof/scenarios');
+    const uses = (name: string) => usesBrowser(readFileSync(join(dir, `${name}.ts`), 'utf8'));
+    expect(['pointer', 'split-plan', 'divide'].map(uses)).toEqual([true, true, true]);
+    expect(uses('smoke')).toBe(false);
   });
 });

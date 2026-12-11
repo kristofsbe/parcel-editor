@@ -369,6 +369,30 @@ The live demo shows the editor in a real app: a list of parcel sets, the editor,
 - If server rendering ever exceeds the CPU limit (error 1102), serve the routes as prerendered or SPA output.
 - Data lives in one browser profile only; clearing site data deletes it.
 
+## ADR-009: Browser proof scenarios
+
+Date: 2026-12-11. Status: accepted.
+
+### Context
+
+Proof scenarios 1 to 3 (pointer, split plan, divide) must show the editor working in the real demo app, with recorded evidence, through the existing runner (one process per scenario, `onCleanup` teardown). Scenarios 4 and 5 will use the same harness.
+
+### Decision
+
+- `proof/browser.ts` drives the demo with the `playwright` package already in the root devDependencies (1.65.2, headless shell, no extra Chromium flags, as in spike 5). No new dependency: `@playwright/test` and `@axe-core/playwright` are not added.
+- The demo is served as its production build in the local workerd preview (`vite preview` on a free port on 127.0.0.1), the same Worker that is deployed. The build is reused while a hash of its inputs (`apps/demo`, `packages`, root `package.json`, `pnpm-lock.yaml`, tracked and untracked files) matches the stamp in `apps/demo/.cloudflare/`; otherwise the harness builds it. CI builds it in a separate step with `node proof/browser.ts build`.
+- The server runs in its own process group; teardown sends SIGTERM to that group id (SIGKILL after 5 s), so workerd stops too. The browser and context are closed in teardown as well.
+- Each scenario gets a new browser context (empty localStorage), viewport 1100x900, locale en-GB, time zone Europe/Brussels, reduced motion, the editor's offline map style. It records `video.webm` (880x720) and a Playwright trace (`trace.zip`, screenshots and DOM snapshots) into its output directory, and asserts that both exist and are under 25 MiB. A scenario that throws leaves `failure.png`.
+- axe-core 4.14.1 (already a dev dependency of the demo and the editor) is injected with `page.addScriptTag` from `axe-core/axe.min.js` and run on the whole document with the WCAG 2.0, 2.1 and 2.2 A and AA tags, as in the package browser tests.
+- Every scenario asserts no console error, page error, failed request or unexpected dialog, and the harness counts drag events (pointer moves with a button held, `dragstart`).
+- Scenarios assert on what a user sees (live-region text, parcel and corner tables) and on the value the editor reported to the app (the demo's unsaved-changes draft in localStorage). Exact areas come from the corner tables (EPSG:3812 metres with 3 decimals, so whole millimetres); conservation and divide tolerances follow `fixtures/grid.json`.
+- `scripts/select-proof.ts` also writes `browser=true` when a selected scenario imports `proof/browser.ts` or `proof/demo.ts`; only then does the CI `proof` job install Chromium (cached like the `browser` job) and build the demo.
+
+### Consequences
+
+- A browser scenario takes a few seconds once the build exists; the first one after a change also builds the demo.
+- The scenarios depend on the demo's visible texts and accessible names; a text change in the demo or the editor selects them through `covers` or the `packages/` rule.
+
 ## Rejected agent changes
 
 Agent changes that a gate or review rejected, with the check that caught them.
