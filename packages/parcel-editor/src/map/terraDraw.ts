@@ -3,6 +3,7 @@ import {
   TerraDraw,
   TerraDrawLineStringMode,
   TerraDrawPolygonMode,
+  type GeoJSONStoreFeatures,
   type TerraDrawMouseEvent,
 } from 'terra-draw';
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';
@@ -25,23 +26,31 @@ export type DrawCallbacks = {
 
 type ClickHook = (event: TerraDrawMouseEvent) => void;
 
-// Terra Draw reports finished features, not single clicks. These modes call a
-// hook after each click so the editor can emit one command per placed point.
+// Terra Draw reports finished features, not single clicks. These modes call
+// hooks around each click so the editor can emit one command per point that
+// Terra Draw actually commits (a click it ignores, such as a second click on
+// the first corner, emits nothing).
 class PolygonClickMode extends TerraDrawPolygonMode {
+  beforeClick: ClickHook = () => undefined;
   afterClick: ClickHook = () => undefined;
   override onClick(event: TerraDrawMouseEvent): void {
+    this.beforeClick(event);
     super.onClick(event);
     this.afterClick(event);
   }
 }
 
 class CutClickMode extends TerraDrawLineStringMode {
+  beforeClick: ClickHook = () => undefined;
   afterClick: ClickHook = () => undefined;
   override onClick(event: TerraDrawMouseEvent): void {
+    this.beforeClick(event);
     super.onClick(event);
     this.afterClick(event);
   }
 }
+
+type FeatureId = NonNullable<GeoJSONStoreFeatures['id']>;
 
 const liveDraws = new Set<TerraDraw>();
 
@@ -53,6 +62,27 @@ export function liveTerraDrawCount(): number {
 const toLngLat = (position: number[]): LngLat => [position[0] ?? NaN, position[1] ?? NaN];
 
 /**
+ * Coordinates Terra Draw has committed for the shape being drawn in `mode`,
+ * in click order. The moving point under the cursor is not included.
+ */
+function committedPoints(draw: TerraDraw, mode: string): LngLat[] {
+  const feature = draw
+    .getSnapshot()
+    .find((f) => f.properties['mode'] === mode && f.properties['currentlyDrawing'] === true);
+  const geometry = feature?.geometry;
+  if (geometry?.type === 'Polygon') {
+    const count = feature?.properties['committedCoordinateCount'];
+    const ring = geometry.coordinates[0] ?? [];
+    return ring.slice(0, typeof count === 'number' ? count : 0).map(toLngLat);
+  }
+  if (geometry?.type === 'LineString') {
+    // The last position follows the cursor until the next click.
+    return geometry.coordinates.slice(0, -1).map(toLngLat);
+  }
+  return [];
+}
+
+/**
  * Starts Terra Draw on a loaded map with click-to-place modes:
  * polygon corners and the two end points of a cut line are placed with
  * single clicks. Returns a stop function that removes it again.
@@ -60,7 +90,7 @@ const toLngLat = (position: number[]): LngLat => [position[0] ?? NaN, position[1
 export function startTerraDraw(
   map: MapLibreMap,
   callbacks: () => DrawCallbacks,
-): { draw: TerraDraw; stop: () => void } {
+): { draw: TerraDraw; reset: () => void; stop: () => void } {
   const polygon = new PolygonClickMode({ modeName: 'polygon' });
   const cut = new CutClickMode({ modeName: 'cut', finishOnNthCoordinate: 2 });
   const draw = new TerraDraw({
@@ -68,35 +98,64 @@ export function startTerraDraw(
     modes: [polygon, cut],
   });
 
-  let finished: FinishedShape | undefined;
+  let finished: { id: FeatureId; shape: FinishedShape } | undefined;
   draw.on('finish', (id) => {
     const geometry = draw.getSnapshotFeature(id)?.geometry;
     if (geometry?.type === 'Polygon') {
-      finished = { kind: 'polygon', ring: (geometry.coordinates[0] ?? []).map(toLngLat) };
+      finished = {
+        id,
+        shape: { kind: 'polygon', ring: (geometry.coordinates[0] ?? []).map(toLngLat) },
+      };
     } else if (geometry?.type === 'LineString') {
-      finished = { kind: 'cut', line: geometry.coordinates.map(toLngLat) };
+      finished = { id, shape: { kind: 'cut', line: geometry.coordinates.map(toLngLat) } };
     }
   });
 
-  const flush = (event: TerraDrawMouseEvent, kind: PlacedPoint['kind']): void => {
-    if (event.button !== 'left') return;
-    const shape = finished;
+  let before: LngLat[] = [];
+  const remember = (event: TerraDrawMouseEvent, mode: string): void => {
     finished = undefined;
-    const { onPlace, onFinish } = callbacks();
-    // A click that closes a polygon places no new corner; the second click
-    // of a cut places its end point and then finishes the line.
-    if (kind === 'cut-end' || shape === undefined) {
-      onPlace?.({ kind, lngLat: [event.lng, event.lat] });
-    }
-    if (shape !== undefined) onFinish?.(shape);
+    before = event.button === 'left' ? committedPoints(draw, mode) : [];
   };
-  polygon.afterClick = (event) => flush(event, 'corner');
-  cut.afterClick = (event) => flush(event, 'cut-end');
+
+  const flush = (event: TerraDrawMouseEvent, mode: string, kind: PlacedPoint['kind']): void => {
+    if (event.button !== 'left') return;
+    const done = finished;
+    finished = undefined;
+    // The finished feature leaves Terra Draw: the editor's store renders parcels and lines.
+    if (done !== undefined) draw.removeFeatures([done.id]);
+    // Emit only what Terra Draw committed in this click, with its coordinate.
+    // A click that closes a polygon commits no new corner; the second click
+    // of a cut commits its end point and finishes the line.
+    const after =
+      done === undefined
+        ? committedPoints(draw, mode)
+        : done.shape.kind === 'cut'
+          ? done.shape.line
+          : before;
+    const { onPlace, onFinish } = callbacks();
+    if (after.length > before.length) {
+      const lngLat = after[after.length - 1];
+      if (lngLat !== undefined) onPlace?.({ kind, lngLat });
+    }
+    before = [];
+    if (done !== undefined) onFinish?.(done.shape);
+  };
+  polygon.beforeClick = (event) => remember(event, 'polygon');
+  polygon.afterClick = (event) => flush(event, 'polygon', 'corner');
+  cut.beforeClick = (event) => remember(event, 'cut');
+  cut.afterClick = (event) => flush(event, 'cut', 'cut-end');
 
   draw.start();
   liveDraws.add(draw);
   return {
     draw,
+    reset: () => {
+      // Drop the shape in progress (the store changed it another way).
+      const mode = draw.getMode();
+      if (mode === 'static') return;
+      draw.setMode('static');
+      draw.setMode(mode);
+    },
     stop: () => {
       liveDraws.delete(draw);
       draw.stop();

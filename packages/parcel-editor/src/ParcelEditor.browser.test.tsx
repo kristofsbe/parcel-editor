@@ -103,6 +103,17 @@ describe('ParcelEditor map (MapLibre 6 + Terra Draw)', () => {
     }
   });
 
+  test('a second click on the first corner is ignored and places nothing', async () => {
+    const { canvas, placed } = await renderEditor('polygon');
+    await userEvent.click(canvas, { position: { x: 100, y: 100 } });
+    await userEvent.click(canvas, { position: { x: 100, y: 100 } });
+    expect(placed).toHaveLength(1);
+    await userEvent.click(canvas, { position: { x: 400, y: 120 } });
+    expect(placed).toHaveLength(2);
+    // The emitted point is the coordinate Terra Draw committed.
+    near(placed[1]?.lngLat ?? [], pixelToLngLat([400, 120], center, zoom, size));
+  });
+
   test('a cut line is two single clicks: both end points reported, then the line', async () => {
     const { canvas, placed, finished } = await renderEditor('cut');
     const ends: [number, number][] = [
