@@ -16,5 +16,8 @@ proof/out/
 # Vitest attachments and failure screenshots
 .vitest/
 
-# test reports for the release proof pack
+# test reports for the release proof pack, StrykerJS reports
 reports/
+
+# StrykerJS sandbox (mutation testing)
+.stryker-tmp/
