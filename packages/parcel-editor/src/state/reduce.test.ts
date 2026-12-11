@@ -353,8 +353,20 @@ describe('cut', () => {
     expect(fin.state.document.parcels).toHaveLength(3);
     expect(vertices(byId(fin.state, 'p100').polygon)).toContainEqual(m(20, 20));
     expect(vertices(byId(fin.state, 'p101').polygon)).toContainEqual(m(20, 20));
+    // Neighbour receives the exact boundary snap point on x=50 and never the bend or exterior point.
+    const neighbourRing = vertices(byId(fin.state, 'b').polygon);
+    expect(
+      neighbourRing.some(([x, y]) => x === m(50, 0)[0] && y > m(50, 20)[1] && y < m(50, 30)[1]),
+    ).toBe(true);
+    expect(neighbourRing).not.toContainEqual(m(20, 20));
+    expect(neighbourRing).not.toContainEqual(m(55, 30));
     expectClean(fin.state);
     expect(run(fin.state, { type: 'undo' }).document).toEqual(s0.document);
+
+    // Removing the last remaining point clears the cutting draft completely.
+    const onePt = run(s0, { type: 'placeCutPoint', parcelId: 'a', point: m(25, -5) });
+    expect(run(onePt, { type: 'removeCutPoint', index: 0 }).draft.kind).toBe('none');
+    expect(run(onePt, { type: 'removeLastCutPoint' }).draft.kind).toBe('none');
   });
 
   test('polyline cut draft: self-intersecting and re-entering cuts are refused keeping draft open', () => {
@@ -517,6 +529,78 @@ describe('split plan', () => {
     expect(refusedWith(twoPt, { type: 'removePlanLinePoint', lineIndex: 0, index: 0 }).reason).toBe(
       'cut-point-count',
     );
+
+    // Editing a committed plan line into an invalid or duplicate cut is refused cleanly.
+    const twoLines = run(
+      s0,
+      { type: 'startSplitPlan', parcelId: 'f' },
+      { type: 'addPlanLine', line: [m(20, -5), m(40, 20), m(20, 30), m(40, 65)] },
+      { type: 'addPlanLine', line: [m(70, -5), m(70, 65)] },
+    );
+    expect(
+      refusedWith(twoLines, {
+        type: 'setPlanLinePoint',
+        lineIndex: 0,
+        index: 0,
+        point: m(20, 10),
+      }),
+    ).toMatchObject({ reason: 'cut-endpoint-inside', lineIndex: 0 });
+    expect(
+      refusedWith(twoLines, {
+        type: 'setPlanLinePoint',
+        lineIndex: 0,
+        index: 3,
+        point: m(40, -5),
+      }),
+    ).toMatchObject({ reason: 'cut-self-intersects', lineIndex: 0 });
+    // Editing line 1 to duplicate line 0 (via a 2-point pair).
+    const pair = run(
+      s0,
+      { type: 'startSplitPlan', parcelId: 'f' },
+      { type: 'addPlanLine', line: [m(50, -5), m(50, 65)] },
+      { type: 'addPlanLine', line: [m(50, -5), m(70, 65)] },
+    );
+    expect(
+      refusedWith(pair, {
+        type: 'setPlanLinePoint',
+        lineIndex: 1,
+        index: 1,
+        point: m(50, 65),
+      }),
+    ).toMatchObject({ reason: 'plan-duplicate-line', lineIndex: 1 });
+    // Removing a bend point that makes the line miss the parcel is refused.
+    const bentCorner = run(
+      s0,
+      { type: 'startSplitPlan', parcelId: 'f' },
+      { type: 'addPlanLine', line: [m(-5, 10), m(20, 30), m(-5, 50)] },
+    );
+    expect(
+      refusedWith(bentCorner, { type: 'removePlanLinePoint', lineIndex: 0, index: 1 }),
+    ).toMatchObject({ reason: 'cut-misses-parcel', lineIndex: 0 });
+    // 64-point limit in split-plan pending line and committed plan line.
+    let pending64 = run(s0, { type: 'startSplitPlan', parcelId: 'f' });
+    for (let i = 0; i < 64; i++) {
+      pending64 = run(pending64, { type: 'placeCutPoint', point: m(i, -5) });
+    }
+    expect(refusedWith(pending64, { type: 'placeCutPoint', point: m(64, -5) }).reason).toBe(
+      'cut-point-count',
+    );
+    expect(refusedWith(pending64, { type: 'insertCutPoint', index: 0 }).reason).toBe(
+      'cut-point-count',
+    );
+    const maxLine = [
+      m(50, -5),
+      ...Array.from({ length: 62 }, (_, i) => m(50, 1 + i * 0.9)),
+      m(50, 65),
+    ];
+    const plan64 = run(
+      s0,
+      { type: 'startSplitPlan', parcelId: 'f' },
+      { type: 'addPlanLine', line: maxLine },
+    );
+    expect(
+      refusedWith(plan64, { type: 'insertPlanLinePoint', lineIndex: 0, index: 0 }).reason,
+    ).toBe('cut-point-count');
 
     const applied = run(s4, { type: 'applySplitPlan' });
     expect(applied.document.parcels).toHaveLength(4);

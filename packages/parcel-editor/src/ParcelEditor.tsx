@@ -174,7 +174,7 @@ export function ParcelEditor({
         ? selected
         : undefined;
   const mode: DrawMode =
-    draft.kind === 'split-plan' || draft.kind === 'cutting'
+    draft.kind === 'split-plan'
       ? 'cut'
       : tool === 'draw'
         ? 'polygon'
@@ -314,15 +314,13 @@ export function ParcelEditor({
   const hint =
     draft.kind === 'split-plan'
       ? UI.hintPlan
-      : draft.kind === 'cutting'
-        ? UI.hintCut
-        : tool === 'draw'
-          ? UI.hintDraw
-          : tool === 'cut'
-            ? selected === undefined
-              ? UI.hintCutNoSelection
-              : UI.hintCut
-            : UI.hintSelect;
+      : tool === 'draw'
+        ? UI.hintDraw
+        : tool === 'cut'
+          ? cuttingParcel === undefined
+            ? UI.hintCutNoSelection
+            : UI.hintCut
+          : UI.hintSelect;
 
   const tools: [Tool, string][] = [
     ['select', UI.toolSelect],
@@ -453,8 +451,7 @@ export function ParcelEditor({
           </p>
         )}
       </div>
-      {(tool === 'draw' && draft.kind !== 'split-plan' && draft.kind !== 'cutting') ||
-      draft.kind === 'drawing' ? (
+      {(tool === 'draw' && draft.kind !== 'split-plan') || draft.kind === 'drawing' ? (
         <DrawPanel editor={editor} />
       ) : null}
       {cuttingParcel === undefined ? null : <CutPanel editor={editor} parcel={cuttingParcel} />}
