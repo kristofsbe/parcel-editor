@@ -1,0 +1,29 @@
+/*
+ * Component styles. Tailwind 4 with the `pe` prefix and without preflight,
+ * so the editor neither needs nor changes the host's Tailwind or base styles.
+ * The build ships this file compiled (dist/styles.css), MapLibre's CSS included.
+ */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme) prefix(pe);
+@import 'tailwindcss/utilities.css' layer(utilities) prefix(pe);
+@import 'maplibre-gl/dist/maplibre-gl.css';
+
+@source './';
+@source not './**/*.test.*';
+
+@layer components {
+  .pe-root {
+    line-height: 1.5;
+  }
+
+  /* MapLibre's canvas takes keyboard focus (arrow keys pan, + and - zoom). */
+  .pe-map .maplibregl-canvas:focus-visible {
+    outline: 3px solid var(--pe-color-blue-700);
+    outline-offset: -3px;
+  }
+
+  .pe-map .maplibregl-ctrl button:focus-visible {
+    outline: 3px solid var(--pe-color-blue-700);
+    outline-offset: 1px;
+  }
+}

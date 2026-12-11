@@ -163,25 +163,56 @@ export function startTerraDraw(
   };
 }
 
+export type TerraDrawOptions = {
+  /**
+   * Drop the polygon in progress after each committed corner. Every click then
+   * reports one corner, and the store alone holds (and draws) the drawing.
+   */
+  resetAfterPlace?: boolean;
+};
+
 /**
  * Keeps Terra Draw's mode and callbacks in sync with React. Pass the returned
  * `attach` to useMapLibre: it starts Terra Draw when the map has loaded and
  * stops it before the map is removed.
  */
-export function useTerraDraw(mode: DrawMode, callbacks: DrawCallbacks): MapAttach {
+export function useTerraDraw(
+  mode: DrawMode,
+  callbacks: DrawCallbacks,
+  options: TerraDrawOptions = {},
+): MapAttach {
   const callbacksRef = useRef(callbacks);
   callbacksRef.current = callbacks;
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const drawRef = useRef<TerraDraw | null>(null);
 
   const attach = useCallback<MapAttach>((map) => {
-    const { draw, stop } = startTerraDraw(map, () => callbacksRef.current);
-    draw.setMode(modeRef.current);
-    drawRef.current = draw;
+    let stopped = false;
+    const started = startTerraDraw(map, () => {
+      const { onPlace, onFinish } = callbacksRef.current;
+      const wrapped: DrawCallbacks = {
+        onPlace: (point) => {
+          onPlace?.(point);
+          // Reset after Terra Draw has finished handling this click.
+          if (point.kind === 'corner' && optionsRef.current.resetAfterPlace === true) {
+            queueMicrotask(() => {
+              if (!stopped) started.reset();
+            });
+          }
+        },
+      };
+      if (onFinish) wrapped.onFinish = onFinish;
+      return wrapped;
+    });
+    started.draw.setMode(modeRef.current);
+    drawRef.current = started.draw;
     return () => {
+      stopped = true;
       drawRef.current = null;
-      stop();
+      started.stop();
     };
   }, []);
 
