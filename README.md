@@ -10,10 +10,10 @@ A React editor for drawing, splitting and naming land parcels on a map. Areas ar
 
 Key numbers (release [v0.3.1](https://github.com/kristofsbe/parcel-editor/releases/tag/v0.3.1), see [`docs/proof.md`](docs/proof.md)):
 
-- 124 shared fixture cases (`fixtures 0.2.0`, polyline cut lines included); `parcel-geom` publishes `results.json` for differential checks against JTS and PostGIS in `parcel-service` (`0.2.0` differential run pending; `0.1.2`'s 105 cases checked).
-- Mutation score on `parcel-geom`: 84.52% (floor 78%), 30 of 30 named critical mutants killed (1,666 killed, 103 timeout, 274 survived, 50 no coverage; 2,093 total).
+- 124 shared fixture cases (`fixtures 0.2.0`, polyline cut lines included); `parcel-geom` publishes `results.json` and `parcel-service` checks all 124 cases against JTS and PostGIS.
+- Mutation score on `parcel-geom`: 84.52% (floor 78%), 30 of 30 named critical mutants detected (29 killed, 1 timeout under the documented scoring rule; 1,666 killed, 103 timeout, 274 survived, 50 no coverage; 2,093 total).
 - Property tests: 1,000 runs per property on every pull request; 10,000 fixed seed + 10,000 random seed per release.
-- axe: 0 violations against the WCAG 2.0, 2.1 and 2.2 A and AA rules in every browser test and proof scenario. This is an automatic check, not a conformance claim.
+- axe: 0 violations against the WCAG 2.0, 2.1 and 2.2 A and AA rules across all scanned states in the browser tests and UI proof scenarios (not run in the non-browser `smoke` scenario). This is an automatic check, not a conformance claim.
 
 Added on `main` after `v0.3.1` (not in `proof-pack-v0.3.1.zip`):
 
@@ -96,7 +96,7 @@ Added on `main` after `v0.3.1`:
 
 ## 7. Mutation result and corrections ledger
 
-- StrykerJS on `parcel-geom` runs before each release: 84.52% on `v0.3.1` (floor 78%), 30 of 30 named critical mutants killed (1,666 killed, 103 timeout, 274 survived, 50 no coverage; 2,093 total). Details in [`docs/decisions.md`](docs/decisions.md) (ADR-007).
+- StrykerJS on `parcel-geom` runs before each release: 84.52% on `v0.3.1` (floor 78%), 30 of 30 named critical mutants detected (29 killed, 1 timeout under the documented scoring rule; 1,666 killed, 103 timeout, 274 survived, 50 no coverage; 2,093 total). Details in [`docs/decisions.md`](docs/decisions.md) (ADR-007).
 - Corrections ledger: the 7 ast-grep rules in [`lint/rules/`](lint/rules/), each with rule tests and failing canaries in [`lint/canaries/`](lint/canaries/).
 
 ## 8. Decisions and how this was built
