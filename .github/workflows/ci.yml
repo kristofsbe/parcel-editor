@@ -66,6 +66,33 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  browser:
+    name: browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+        with:
+          node-version-file: .node-version
+      # Browser binaries depend only on the Playwright version in the lockfile.
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium headless shell and system packages
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: vp exec playwright install --with-deps --only-shell chromium
+      - name: Install system packages for Chromium
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: vp exec playwright install-deps chromium
+      # Verbose output lists the WebGL renderer and the simulated screen-reader transcript.
+      - run: vp run test:browser --reporter=verbose
+
   workflow-lint:
     name: workflow-lint
     runs-on: ubuntu-latest

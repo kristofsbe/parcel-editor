@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Parcel list fixture</title>
+  </head>
+  <body>
+    <main>
+      <h1>Parcels</h1>
+      <p>Parcel count: <output id="count">0</output></p>
+      <div role="group" aria-label="Parcel actions">
+        <button type="button" id="add">Add parcel</button>
+        <button type="button" id="remove">Remove last parcel</button>
+        <button type="button" id="clear">Clear names</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Declared area (m²)</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p id="status" aria-live="polite"></p>
+    </main>
+    <script>
+      const rows = document.getElementById('rows');
+      const count = document.getElementById('count');
+      const status = document.getElementById('status');
+      let n = 0;
+      const render = () => {
+        count.textContent = String(n);
+      };
+      document.getElementById('add').addEventListener('click', () => {
+        n += 1;
+        const tr = document.createElement('tr');
+        tr.innerHTML =
+          `<td><input aria-label="Name of parcel ${n}" value="Parcel ${n}"></td>` +
+          `<td><input aria-label="Declared area of parcel ${n}" inputmode="numeric" value="1000"></td>`;
+        rows.append(tr);
+        status.textContent = `Parcel ${n} added`;
+        render();
+      });
+      // Planted bug: removing with no rows still decrements the count.
+      document.getElementById('remove').addEventListener('click', () => {
+        rows.lastElementChild?.remove();
+        n -= 1;
+        status.textContent = 'Parcel removed';
+        render();
+      });
+      document.getElementById('clear').addEventListener('click', () => {
+        for (const input of rows.querySelectorAll('input[aria-label^="Name"]')) input.value = '';
+        status.textContent = 'Names cleared';
+      });
+      render();
+    </script>
+  </body>
+</html>

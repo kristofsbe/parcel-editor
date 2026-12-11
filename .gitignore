@@ -12,3 +12,6 @@ proof/out/
 
 # local agent worktrees and settings
 .claude/
+
+# Vitest attachments and failure screenshots
+.vitest/
