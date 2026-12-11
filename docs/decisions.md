@@ -272,6 +272,39 @@ The editor needs one store that the map, the parcel table and the panels render 
 - Overlaps are refused; gaps are not detected. The model-based test checks that every edge a split parcel shared with a neighbour stays shared with its pieces.
 - `load` (a new controlled value) replaces the document and clears the history.
 
+## ADR-006: Editor views, styles and library build
+
+Date: 2026-12-11. Status: accepted.
+
+### Context
+
+The editor needs its views on top of the ADR-005 store: the map, the parcel and corner tables, the split-plan and divide panel, undo and redo, and announcements. Every action must work with single clicks (WCAG 2.2 SC 2.5.7) and with the keyboard only. alert-fanout installs the editor from a release tarball, and parcel-geom is not on npm.
+
+### Decision
+
+- `<ParcelEditor>` uses one `useParcelEditorStore`. The map, the tables, the panels, the buttons and the shortcuts all dispatch the same domain commands; no view keeps its own copy of the parcels.
+- Map: MapLibre draws everything from the store through GeoJSON sources (`map/mapData.ts`, `map/layers.ts`): parcels, the selected outline and corners, the drawing in progress, plan or divide lines and preview pieces. Terra Draw only turns clicks into points. Its polygon is dropped after every committed corner, so each click gives one `placeCorner`. A click within the snap distance (10 px by default, converted to mm at the current zoom) of the first corner closes the shape. Two clicks give a cut line: `cut` on the selected parcel, or `addPlanLine` while a split plan is open. Corners and cut ends snap to existing corners and edges. A click in select mode selects the parcel under it. WGS84 is converted only through parcel-geom's `toGrid`/`fromGrid`.
+- Keyboard: the map canvas takes focus (arrow keys pan, + and - zoom) and has zoom buttons. Everything else has native labelled controls: radio buttons for the click mode, text fields that apply on Enter or blur and restore on Escape, buttons with visible text extended by screen-reader text so the accessible name starts with the visible label (SC 2.5.3). Coordinates are typed as EPSG:3812 metres with up to 3 decimals and converted to integer mm without floating-point arithmetic.
+- Focus: after a command, focus goes to the element the command asks for, using the effect of the outcome (for example the corner index after `validate()` reorders the ring, or the first piece's name after a split). If the focused element disappears, focus goes to the Parcels heading. Undo and Redo use `aria-disabled`, not `disabled`, so they keep focus when they run out of steps.
+- Shortcuts: Ctrl/Cmd+Z undo, Shift+Ctrl/Cmd+Z redo, Escape cancels a drawing, plan or divide preview. They are listed in the UI and set as `aria-keyshortcuts`. They do nothing while a text field holds unapplied text, so the browser's own text undo still works there.
+- Announcements: one `role="status"` (`aria-live="polite"`) region for results and one `role="alert"` region for refusals and input errors, fed by the store's announcement text. Panels also show their own refusals inline. A repeated identical message is announced again.
+- Controlled semantics: `value` is compared by identity. A new `value` that differs from the document replaces it and clears the history; the value the host passes back from `onChange` is recognised and keeps the history. If the host ignores `onChange` and keeps passing the same `value` object, the editor keeps its edits and keeps reporting them (it behaves like an uncontrolled input until the host passes a new value). A new object with old content on every render would discard the edits, so hosts must pass a stable object. `name` adds a hidden input with the value as GeoJSON text, for a React 19 `<form action>`.
+- Styles: Tailwind 4.3.5 (`tailwindcss` and `@tailwindcss/vite`, exact) with the prefix `pe` and without preflight, compiled in `src/styles.css` together with MapLibre's CSS. Hosts import `@kristofsbe/parcel-editor/styles.css` and need no Tailwind. Focus rings are always visible on keyboard focus; text and map colours were chosen for at least 4.5:1 (text) and 3:1 (graphics) contrast. The Tailwind plugin's types come from the `vite` package, so the package `vite.config.ts` casts it to Vite+'s `PluginOption`.
+- Library build: `pnpm run build` builds parcel-geom, then runs `vp pack` (tsdown 0.23.9 in Vite+) for `dist/index.js` and a bundled `dist/index.d.ts`, then `vp build` for `dist/styles.css`. `tsconfig.build.json` resolves parcel-geom to its built `dist`, so its declarations are bundled as they are (tsdown's declaration step with TypeScript 7.0 cannot emit declarations for source outside the package). parcel-geom moves to `devDependencies` and is bundled in; `deps.onlyBundle: []` fails the build if anything else from `node_modules` would be bundled. React and React DOM stay peers; maplibre-gl, terra-draw, terra-draw-maplibre-gl-adapter and proj4 2.23.0 (parcel-geom's only dependency, already in the lockfile) are dependencies. `exports` keeps the `@kristofsbe/source` condition for development; `publishConfig.exports` drops it. `sideEffects` lists `*.css`. The package stays `private` at 0.0.1 until release.
+- The MapLibre worker import (`maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url`) stays an import in `dist/index.js`, so the host's Vite emits the worker. The editor therefore needs a Vite host (with `optimizeDeps.exclude: ['maplibre-gl']`, as in spike 1).
+- Tests: axe-core 4.14.1 (exact devDependency, already listed) checks the editor in Vitest browser mode against the WCAG 2.0, 2.1 and 2.2 A and AA rules. The keyboard-only test records a transcript from Guidepup's virtual screen reader and writes it to `reports/parcel-editor-keyboard-transcript.txt` through Vitest's `commands.writeFile`. The transcript is simulated from the accessibility tree, not taken from a real screen reader.
+
+### Evidence
+
+- Browser tests in `packages/parcel-editor/src`: click-only flow (draw with clicks, close on the first corner, cut with two clicks, undo and redo, no pointer move with a button held and no drag events), map selection, snapping, refused L-shaped cut (map and plan, inline and announced), split plan with three crossing lines typed in (7 pieces, applied as one undo step, focus on the first piece's name), divide into 4 equal parts and split off 2,500 m², keyboard-only flow (tab into the corner table, change a coordinate, the map source follows, focus returns to the reported index, undo and redo by shortcut, refusal announced as an alert), controlled round trip, host that ignores `onChange`, React 19 form action, StrictMode remount. axe: 0 violations in the empty, drawing, selected, split-plan, divide-preview and declared-area-warning states.
+- `pnpm pack` gives a 64,585-byte tarball (`dist/index.js` 167 kB, `dist/index.d.ts` 20 kB, `dist/styles.css` 79 kB, no parcel-geom import left). A scratch Vite 8.4.2 app outside the repo installed it from the file, drew a parcel with clicks in both `vite` dev and `vite build` output, loaded the MapLibre worker and logged no console errors.
+
+### Consequences
+
+- A view that needs a new action needs a new domain command in the reducer, with tests; it cannot change the parcels itself.
+- Non-Vite hosts would need another way to load the MapLibre worker; parked until one exists.
+- Never claim full WCAG conformance: the checks are automatic (axe) and simulated (Guidepup). A manual pass with NVDA and VoiceOver is still to do.
+
 ## Rejected agent changes
 
 Agent changes that a gate or review rejected, with the check that caught them.

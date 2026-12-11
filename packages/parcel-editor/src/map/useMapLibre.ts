@@ -24,6 +24,11 @@ export function liveMapCount(): number {
   return liveMaps.size;
 }
 
+/** Maps created by useMapLibre and not yet removed (for tests and debugging). */
+export function liveMapInstances(): readonly MapLibreMap[] {
+  return [...liveMaps];
+}
+
 /**
  * Creates one MapLibre map in the container and removes it on unmount.
  * Returns the map once its style has loaded and `attach` has run, otherwise null.

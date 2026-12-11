@@ -4,27 +4,54 @@
   "private": true,
   "description": "React parcel editor: draw and split land parcels on a MapLibre map with single clicks.",
   "license": "MIT",
+  "files": [
+    "dist"
+  ],
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "*.css"
+  ],
   "exports": {
-    ".": "./src/index.ts"
+    ".": {
+      "@kristofsbe/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./styles.css": {
+      "@kristofsbe/source": "./src/styles.css",
+      "default": "./dist/styles.css"
+    }
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./styles.css": "./dist/styles.css"
+    }
   },
   "scripts": {
+    "build": "pnpm --filter @kristofsbe/parcel-geom run build && vp pack && vp build",
     "test:long": "FC_RUNS=10000 vp test run --config vitest.unit.config.ts"
   },
   "dependencies": {
-    "@kristofsbe/parcel-geom": "workspace:*",
     "maplibre-gl": "6.22.0",
+    "proj4": "2.23.0",
     "terra-draw": "1.40.0",
     "terra-draw-maplibre-gl-adapter": "1.5.0"
   },
   "devDependencies": {
     "@guidepup/virtual-screen-reader": "0.32.1",
+    "@kristofsbe/parcel-geom": "workspace:*",
+    "@tailwindcss/vite": "4.3.5",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "axe-core": "4.14.1",
     "fast-check": "4.11.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "tailwindcss": "4.3.5"
   },
   "peerDependencies": {
     "react": "^19.3.0",

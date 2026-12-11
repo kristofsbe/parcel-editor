@@ -1,4 +1,6 @@
-export { ParcelEditor, type ParcelEditorProps } from './ParcelEditor.tsx';
+export { ParcelEditor, type ParcelEditorProps, type Tool } from './ParcelEditor.tsx';
+export { ParcelMap, type ParcelMapProps } from './map/ParcelMap.tsx';
+export { mapData, parcelBounds, type MapData } from './map/mapData.ts';
 export {
   blankStyle,
   liveMapCount,
@@ -15,6 +17,7 @@ export {
   type FinishedShape,
   type LngLat,
   type PlacedPoint,
+  type TerraDrawOptions,
 } from './map/terraDraw.ts';
 export * from './state/index.ts';
 export {
@@ -22,3 +25,10 @@ export {
   type ParcelEditorStore,
   type ParcelEditorStoreOptions,
 } from './useParcelEditorStore.ts';
+export {
+  formatLatLon,
+  formatMetres,
+  formatSquareMetresInput,
+  parseMetres,
+  parseSquareMetres,
+} from './coordinates.ts';

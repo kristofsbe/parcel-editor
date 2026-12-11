@@ -1,124 +1,302 @@
-import 'maplibre-gl/dist/maplibre-gl.css';
+import './styles.css';
+import { fromGrid } from '@kristofsbe/parcel-geom';
+import { startTransition, useState } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test';
-import { userEvent } from 'vite-plus/test/browser/context';
+import { page, userEvent } from 'vite-plus/test/browser/context';
 import { ParcelEditor } from './ParcelEditor.tsx';
+import { liveTerraDrawCount } from './map/terraDraw.ts';
 import { liveMapCount } from './map/useMapLibre.ts';
-import { liveTerraDrawCount, type FinishedShape, type PlacedPoint } from './map/terraDraw.ts';
-import { mount, pixelToLngLat, type Mounted } from './test/render.tsx';
+import type { ParcelEditorValue } from './state/index.ts';
+import { lField, m, parcel, rect } from './state/test/fixtures.ts';
+import { centreOn, renderEditor, renderUi, valueOf, type EditorHarness } from './test/editor.tsx';
 
-const center = [4.35, 50.85] as const;
-const zoom = 16;
-const size = { width: 512, height: 512 };
-
-let mounted: Mounted | undefined;
+let ui: EditorHarness | undefined;
 afterEach(() => {
-  mounted?.unmount();
-  mounted = undefined;
+  ui?.unmount();
+  ui = undefined;
 });
 
-async function renderEditor(mode: 'static' | 'polygon' | 'cut') {
-  const placed: PlacedPoint[] = [];
-  const finished: FinishedShape[] = [];
-  mounted = mount(
-    <ParcelEditor
-      mode={mode}
-      center={[...center]}
-      zoom={zoom}
-      onPlace={(p) => placed.push(p)}
-      onFinish={(s) => finished.push(s)}
-    />,
-    size,
-  );
-  const host = mounted.host;
-  await vi.waitFor(
-    () => {
-      expect(host.querySelector('[data-ready="true"]')).not.toBeNull();
-      expect(liveTerraDrawCount()).toBe(1);
-    },
-    { timeout: 10_000 },
-  );
-  const canvas = host.querySelector('canvas');
-  if (canvas === null) throw new Error('no map canvas');
-  return { host, canvas, placed, finished };
+const field = parcel('f', rect(0, 0, 100, 40), 'Field');
+const fieldValue = valueOf(field);
+const fieldView = { center: centreOn(m(50, 20)), zoom: 17 };
+const lView = { center: centreOn(m(50, 50)), zoom: 17 };
+
+/** Pointer events that would mean a drag: a move with a button held, or HTML drag and drop. */
+function watchDrags(target: EventTarget) {
+  let drags = 0;
+  const onMove = (e: Event) => {
+    if ((e as MouseEvent).buttons !== 0) drags += 1;
+  };
+  const onDrag = () => (drags += 1);
+  target.addEventListener('pointermove', onMove, true);
+  target.addEventListener('mousemove', onMove, true);
+  target.addEventListener('dragstart', onDrag, true);
+  return () => drags;
 }
 
-const near = (actual: readonly number[], expected: readonly number[]) => {
-  expect(actual).toHaveLength(2);
-  expect(actual[0]).toBeCloseTo(expected[0] ?? NaN, 7);
-  expect(actual[1]).toBeCloseTo(expected[1] ?? NaN, 7);
-};
+const parcelNames = (host: HTMLElement): string[] =>
+  [...host.querySelectorAll<HTMLInputElement>('input[id*="-name-"]')].map((i) => i.value);
 
-describe('ParcelEditor map (MapLibre 6 + Terra Draw)', () => {
-  test('StrictMode mount, unmount, mount leaves one live map and one Terra Draw', async () => {
+describe('ParcelEditor: click only', () => {
+  test('draw with clicks, cut with two clicks, undo and redo; no drag events', async () => {
+    ui = await renderEditor();
+    const { canvas, status, host } = ui;
+    const drags = watchDrags(document);
+    await userEvent.click(page.getByRole('radio', { name: 'Draw a parcel' }));
+    const corners: [number, number][] = [
+      [150, 80],
+      [450, 90],
+      [440, 300],
+      [160, 310],
+    ];
+    for (const [x, y] of corners) await userEvent.click(canvas, { position: { x, y } });
+    await vi.waitFor(() => expect(status()).toBe('Corner 4 placed.'));
+    // A click on the first corner closes the shape.
+    await userEvent.click(canvas, { position: { x: 150, y: 80 } });
+    await vi.waitFor(() => expect(status()).toMatch(/^Parcel 1 created, [\d.,]+ (m²|ha)\.$/));
+    expect(parcelNames(host)).toEqual(['Parcel 1']);
+    expect((await ui.source('parcels')).features).toHaveLength(1);
+
+    await userEvent.click(page.getByRole('radio', { name: 'Cut line' }));
+    await userEvent.click(canvas, { position: { x: 300, y: 40 } });
+    expect(status()).toBe('Start of the cut line placed. Click the end point.');
+    await userEvent.click(canvas, { position: { x: 300, y: 360 } });
+    await vi.waitFor(() => expect(status()).toMatch(/^Parcel 1 split into 2 pieces: Parcel 1\.1/));
+    expect(parcelNames(host)).toEqual(['Parcel 1.1', 'Parcel 1.2']);
+    await vi.waitFor(async () => expect((await ui?.source('parcels'))?.features).toHaveLength(2));
+
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+    await vi.waitFor(() => expect(status()).toBe('Undone.'));
+    expect(parcelNames(host)).toEqual(['Parcel 1']);
+    await userEvent.click(page.getByRole('button', { name: 'Redo' }));
+    await vi.waitFor(() => expect(status()).toBe('Redone.'));
+    expect(parcelNames(host)).toEqual(['Parcel 1.1', 'Parcel 1.2']);
+    expect(drags()).toBe(0);
+  });
+
+  test('a map click selects a parcel; a click outside clears the selection', async () => {
+    ui = await renderEditor({ defaultValue: fieldValue }, fieldView);
+    const inside = ui.pixel(m(50, 20));
+    await userEvent.click(ui.canvas, { position: inside });
+    await vi.waitFor(() => expect(ui?.status()).toMatch(/^Field selected, 4,000 m²\.$/));
+    expect(page.getByRole('heading', { name: 'Selected: Field' }).query()).not.toBeNull();
+    await userEvent.click(ui.canvas, { position: ui.pixel(m(50, 70)) });
+    await vi.waitFor(() => expect(ui?.status()).toBe('Selection cleared.'));
+  });
+
+  test('a corner click near an existing corner snaps to it', async () => {
+    ui = await renderEditor({ defaultValue: fieldValue }, fieldView);
+    await userEvent.click(page.getByRole('radio', { name: 'Draw a parcel' }));
+    const near = ui.pixel(m(101, 41));
+    await userEvent.click(ui.canvas, { position: near });
+    await vi.waitFor(() => expect(ui?.status()).toBe('Corner 1 placed. Snapped to a corner.'));
+    expect(ui.host.textContent).toContain('Corner 1: east 650100.000 m, north 670040.000 m');
+  });
+
+  test('an L-shaped field refuses a cut that would make three pieces, and says why', async () => {
+    const l = parcel('l', lField(), 'L field');
+    ui = await renderEditor({ defaultValue: valueOf(l) }, lView);
+    await userEvent.click(ui.canvas, { position: ui.pixel(m(20, 20)) });
+    await vi.waitFor(() => expect(ui?.status()).toMatch(/^L field selected/));
+    await userEvent.click(page.getByRole('radio', { name: 'Cut line' }));
+    // x + y = 130 m runs through both arms and across the missing corner.
+    await userEvent.click(ui.canvas, { position: ui.pixel(m(20, 110)) });
+    await userEvent.click(ui.canvas, { position: ui.pixel(m(110, 20)) });
+    await vi.waitFor(() =>
+      expect(ui?.alert()).toBe(
+        'Cut refused: the line crosses the parcel boundary more than twice and would make more than two pieces.',
+      ),
+    );
+    expect(ui.host.querySelector('[role="alert"]')?.textContent).toContain('more than twice');
+    expect(parcelNames(ui.host)).toEqual(['L field']);
+  });
+});
+
+describe('ParcelEditor: split plan and divide', () => {
+  test('three crossing lines typed in the plan: preview with areas, apply as one step', async () => {
+    ui = await renderEditor({ defaultValue: fieldValue }, fieldView);
+    await userEvent.click(page.getByRole('button', { name: 'Select Field' }));
+    await userEvent.click(page.getByRole('button', { name: 'Start split plan' }));
+    await vi.waitFor(() => expect(ui?.status()).toBe('Split plan for Field. Add cut lines.'));
+    expect(document.activeElement?.textContent).toBe('Split plan for Field');
+
+    const lines: [number, number, number, number][] = [
+      [-1, -1, 101, 41],
+      [-1, 41, 101, -1],
+      [30, -1, 30, 41],
+    ];
+    for (const [ax, ay, bx, by] of lines) {
+      const a = m(ax, ay);
+      const b = m(bx, by);
+      const values = [a[0], a[1], b[0], b[1]].map((mm) => (mm / 1000).toFixed(3));
+      const labels = ['Start east (m)', 'Start north (m)', 'End east (m)', 'End north (m)'];
+      for (const [k, label] of labels.entries()) {
+        await userEvent.fill(page.getByLabelText(label, { exact: true }), values[k] ?? '');
+      }
+      await userEvent.click(page.getByRole('button', { name: 'Add line' }));
+    }
+    await vi.waitFor(() => expect(ui?.status()).toMatch(/^Split plan: 3 lines, 7 pieces: /));
+    const preview = ui.host.textContent ?? '';
+    expect(preview).toContain('Piece 7:');
+    // Lines and preview pieces are on the map too.
+    expect((await ui.source('lines')).features).toHaveLength(3);
+    expect((await ui.source('preview')).features).toHaveLength(7);
+
+    await userEvent.click(page.getByRole('button', { name: 'Apply split plan' }));
+    await vi.waitFor(() => expect(ui?.status()).toMatch(/^Field split into 7 pieces: Field\.1, /));
+    expect(parcelNames(ui.host)).toHaveLength(7);
+    // Focus is on the first piece's name, ready to rename it.
+    expect((document.activeElement as HTMLInputElement).value).toBe('Field.1');
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+    await vi.waitFor(() => expect(parcelNames(ui!.host)).toEqual(['Field']));
+  });
+
+  test('divide into 4 equal parts: preview, then apply', async () => {
+    ui = await renderEditor({ defaultValue: fieldValue }, fieldView);
+    await userEvent.click(page.getByRole('button', { name: 'Select Field' }));
+    await userEvent.click(page.getByRole('radio', { name: 'Equal parts' }));
+    await userEvent.fill(page.getByLabelText('Number of parts'), '4');
+    await userEvent.click(page.getByRole('button', { name: 'Preview divide' }));
+    await vi.waitFor(() =>
+      expect(ui?.status()).toBe(
+        'Divide preview for Field: 4 pieces: 1,000 m², 1,000 m², 1,000 m², 1,000 m².',
+      ),
+    );
+    expect((await ui.source('preview')).features).toHaveLength(4);
+    await userEvent.click(page.getByRole('button', { name: 'Apply divide' }));
+    await vi.waitFor(() =>
+      expect(ui?.status()).toBe(
+        'Field split into 4 pieces: Field.1, 1,000 m²; Field.2, 1,000 m²; Field.3, 1,000 m²; Field.4, 1,000 m².',
+      ),
+    );
+    expect(parcelNames(ui.host)).toEqual(['Field.1', 'Field.2', 'Field.3', 'Field.4']);
+  });
+
+  test('split off 2,500 m²', async () => {
+    ui = await renderEditor({ defaultValue: fieldValue }, fieldView);
+    await userEvent.click(page.getByRole('button', { name: 'Select Field' }));
+    await userEvent.click(page.getByRole('radio', { name: 'Split off an area' }));
+    await userEvent.fill(page.getByLabelText('Area to split off (m²)'), '2500');
+    await userEvent.click(page.getByRole('button', { name: 'Preview divide' }));
+    await vi.waitFor(() =>
+      expect(ui?.status()).toBe('Divide preview for Field: 2 pieces: 2,500 m², 1,500 m².'),
+    );
+  });
+
+  test('a plan line through both arms of an L-shaped field is refused inline and announced', async () => {
+    const l = parcel('l', lField(), 'L field');
+    ui = await renderEditor({ defaultValue: valueOf(l) }, lView);
+    await userEvent.click(page.getByRole('button', { name: 'Select L field' }));
+    await userEvent.click(page.getByRole('button', { name: 'Start split plan' }));
+    const a = m(20, 110);
+    const b = m(110, 20);
+    const values = [a[0], a[1], b[0], b[1]].map((mm) => (mm / 1000).toFixed(3));
+    const labels = ['Start east (m)', 'Start north (m)', 'End east (m)', 'End north (m)'];
+    for (const [k, label] of labels.entries()) {
+      await userEvent.fill(page.getByLabelText(label, { exact: true }), values[k] ?? '');
+    }
+    await userEvent.click(page.getByRole('button', { name: 'Add line' }));
+    const text =
+      'Line not added (line 1): the line crosses the parcel boundary more than twice and would make more than two pieces.';
+    await vi.waitFor(() => expect(ui?.alert()).toBe(text));
+    const section = page.getByRole('region', { name: 'Split plan for L field' }).element();
+    expect(section.textContent).toContain(text);
+  });
+});
+
+describe('ParcelEditor: controlled value and forms', () => {
+  test('controlled round trip: onChange reports edits; a new value replaces the document', async () => {
+    const seen: ParcelEditorValue[] = [];
+    let setFromHost: (v: ParcelEditorValue) => void = () => undefined;
+    function Host() {
+      const [value, setValue] = useState(fieldValue);
+      setFromHost = setValue;
+      return (
+        <ParcelEditor
+          value={value}
+          onChange={(v) => {
+            seen.push(v);
+            setValue(v);
+          }}
+          center={fieldView.center}
+          zoom={fieldView.zoom}
+        />
+      );
+    }
+    ui = await renderUi(<Host />, fieldView);
+    const name = page.getByLabelText('Name of Field');
+    await userEvent.fill(name, 'North field');
+    await userEvent.keyboard('{Enter}');
+    await vi.waitFor(() => expect(seen).toHaveLength(1));
+    expect(seen[0]?.features[0]?.properties.name).toBe('North field');
+    // The echoed value keeps the history: undo still works.
+    expect(
+      page.getByRole('button', { name: 'Undo' }).element().getAttribute('aria-disabled'),
+    ).toBeNull();
+
+    const other = valueOf(parcel('g', rect(0, 0, 30, 30), 'Other'));
+    startTransition(() => setFromHost(other));
+    await vi.waitFor(() => expect(parcelNames(ui!.host)).toEqual(['Other']));
+    expect(page.getByRole('button', { name: 'Undo' }).element().getAttribute('aria-disabled')).toBe(
+      'true',
+    );
+    expect(seen).toHaveLength(1);
+  });
+
+  test('a host that ignores onChange: the editor keeps its edits and still reports them', async () => {
+    const onChange = vi.fn();
+    ui = await renderEditor({ value: fieldValue, onChange }, fieldView);
+    await userEvent.fill(page.getByLabelText('Name of Field'), 'Kept');
+    await userEvent.keyboard('{Enter}');
+    await vi.waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
+    expect(parcelNames(ui.host)).toEqual(['Kept']);
+  });
+
+  test('React 19 form action: the hidden input carries the GeoJSON value', async () => {
+    const submitted: string[] = [];
+    function Form() {
+      return (
+        <form
+          action={(data: FormData) => {
+            const value = data.get('parcels');
+            submitted.push(typeof value === 'string' ? value : '');
+          }}
+        >
+          <ParcelEditor
+            name="parcels"
+            defaultValue={fieldValue}
+            center={fieldView.center}
+            zoom={fieldView.zoom}
+          />
+          <button type="submit">Save</button>
+        </form>
+      );
+    }
+    ui = await renderUi(<Form />, fieldView);
+    await userEvent.fill(page.getByLabelText('Name of Field'), 'Saved field');
+    await userEvent.keyboard('{Tab}');
+    await vi.waitFor(() => expect(parcelNames(ui!.host)).toEqual(['Saved field']));
+    await userEvent.click(page.getByRole('button', { name: 'Save' }));
+    await vi.waitFor(() => expect(submitted).toHaveLength(1));
+    const value = JSON.parse(submitted[0] ?? '') as ParcelEditorValue;
+    expect(value.type).toBe('FeatureCollection');
+    expect(value.features[0]?.properties.name).toBe('Saved field');
+    const ring = value.features[0]?.geometry.coordinates[0] ?? [];
+    expect(ring).toContainEqual([...fromGrid(m(100, 40))]);
+  });
+
+  test('StrictMode: mount, unmount and mount again leave one map and no console errors', async () => {
     const errors = vi.spyOn(console, 'error');
-    const first = await renderEditor('static');
+    ui = await renderEditor({ defaultValue: fieldValue }, fieldView);
     expect(liveMapCount()).toBe(1);
-    expect(liveTerraDrawCount()).toBe(1);
-    expect(first.host.querySelectorAll('canvas')).toHaveLength(1);
-
-    mounted?.unmount();
-    mounted = undefined;
+    ui.unmount();
+    ui = undefined;
     expect(liveMapCount()).toBe(0);
     expect(liveTerraDrawCount()).toBe(0);
-
-    const second = await renderEditor('static');
+    ui = await renderEditor({ defaultValue: fieldValue }, fieldView);
     expect(liveMapCount()).toBe(1);
     expect(liveTerraDrawCount()).toBe(1);
-    expect(second.host.querySelectorAll('canvas')).toHaveLength(1);
     expect(errors).not.toHaveBeenCalled();
     errors.mockRestore();
-  });
-
-  test('polygon corners are placed with single clicks and reported as lon/lat', async () => {
-    const { canvas, placed, finished } = await renderEditor('polygon');
-    const corners: [number, number][] = [
-      [100, 100],
-      [400, 120],
-      [380, 400],
-      [120, 380],
-    ];
-    for (const [x, y] of corners) {
-      await userEvent.click(canvas, { position: { x, y } });
-    }
-    expect(placed.map((p) => p.kind)).toEqual(['corner', 'corner', 'corner', 'corner']);
-    placed.forEach((p, i) =>
-      near(p.lngLat, pixelToLngLat(corners[i] ?? [0, 0], center, zoom, size)),
-    );
-    expect(finished).toHaveLength(0);
-
-    // Clicking the first corner again closes the ring (no drag, no double click).
-    await userEvent.click(canvas, { position: { x: 100, y: 100 } });
-    expect(placed).toHaveLength(4);
-    expect(finished).toHaveLength(1);
-    const shape = finished[0];
-    if (shape?.kind !== 'polygon') throw new Error('expected a polygon');
-    expect(shape.ring).toHaveLength(5);
-    near(shape.ring[4] ?? [], shape.ring[0] ?? []);
-    // Terra Draw may rewind the ring (RFC 7946 winding), so compare as a set.
-    for (const { lngLat } of placed) {
-      const match = shape.ring.some(
-        ([lng, lat]) => Math.abs(lng - lngLat[0]) < 1e-8 && Math.abs(lat - lngLat[1]) < 1e-8,
-      );
-      expect(match).toBe(true);
-    }
-  });
-
-  test('a cut line is two single clicks: both end points reported, then the line', async () => {
-    const { canvas, placed, finished } = await renderEditor('cut');
-    const ends: [number, number][] = [
-      [60, 256],
-      [450, 300],
-    ];
-    await userEvent.click(canvas, { position: { x: ends[0]![0], y: ends[0]![1] } });
-    expect(finished).toHaveLength(0);
-    await userEvent.click(canvas, { position: { x: ends[1]![0], y: ends[1]![1] } });
-
-    expect(placed.map((p) => p.kind)).toEqual(['cut-end', 'cut-end']);
-    placed.forEach((p, i) => near(p.lngLat, pixelToLngLat(ends[i] ?? [0, 0], center, zoom, size)));
-    expect(finished).toHaveLength(1);
-    const shape = finished[0];
-    if (shape?.kind !== 'cut') throw new Error('expected a cut line');
-    expect(shape.line).toHaveLength(2);
-    shape.line.forEach((p, i) => near(p, placed[i]?.lngLat ?? []));
   });
 });
