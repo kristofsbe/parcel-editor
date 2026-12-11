@@ -10,7 +10,15 @@
 // Report-only: exits 0 on Bombadil exit 0 (clean) or 2 (violations reported).
 // Exits non-zero only if the harness itself fails to run.
 import { spawn } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright';
@@ -178,6 +186,23 @@ function resolveChrome(): string {
   );
 }
 
+/**
+ * On headless Linux (ubuntu-latest has no GPU), Bombadil's full Chrome launch
+ * needs SwiftShader flags so MapLibre WebGL2 initializes without throwing
+ * GPUInitializationError.
+ */
+function prepareChrome(chrome: string, tmpDir: string): string {
+  if (process.platform !== 'linux') return chrome;
+  const wrapper = join(tmpDir, 'chrome-swiftshader.sh');
+  const quoted = `'${chrome.replaceAll("'", "'\\''")}'`;
+  writeFileSync(
+    wrapper,
+    `#!/bin/sh\nexec ${quoted} --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader "$@"\n`,
+  );
+  chmodSync(wrapper, 0o755);
+  return wrapper;
+}
+
 async function runBombadilProcess(input: {
   chrome: string;
   timeLimit: string;
@@ -257,9 +282,10 @@ async function main(): Promise<number> {
     stopServer = server.stop;
     const url = new URL(path, server.baseUrl).href;
 
+    const chromeBin = prepareChrome(chrome, tmpDir);
     const t0 = performance.now();
     const run = await runBombadilProcess({
-      chrome,
+      chrome: chromeBin,
       timeLimit,
       tracePath,
       url,
