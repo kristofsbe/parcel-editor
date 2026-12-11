@@ -292,8 +292,8 @@ function inSet(
 
   // Phase 4.
   const minArea2 = minArea2Of(minAreaMm2, GRID.minAreaMm2Default);
-  for (let i = 0; i < r.value.pieces.length; i++) {
-    const a2 = ringArea2(vertices(r.value.pieces[i] as ValidPolygon));
+  for (const [i, piece] of r.value.pieces.entries()) {
+    const a2 = ringArea2(vertices(piece));
     if (a2 < minArea2) {
       return {
         ok: false,

@@ -125,10 +125,9 @@ describe('cuts inside a set (topology rule)', () => {
   it('conforming grid of fields, random cut of one field: no overlaps, shared edges equal, rule holds', () => {
     let ok = 0;
     fc.assert(
-      fc.property(
-        scenario(jitteredGrid(), 1, 1),
-        ([t, i, lines]) => void (check(t, i, lines, true, ok % ORACLE_EVERY === 0) && ok++),
-      ),
+      fc.property(scenario(jitteredGrid(), 1, 1), ([t, i, lines]) => {
+        if (check(t, i, lines, true, ok % ORACLE_EVERY === 0)) ok++;
+      }),
     );
     expect(ok).toBeGreaterThan(FC_RUNS * 0.95);
   });
@@ -136,10 +135,9 @@ describe('cuts inside a set (topology rule)', () => {
   it('conforming grid of fields, random split plan (2 or 3 lines) of one field', () => {
     let ok = 0;
     fc.assert(
-      fc.property(
-        scenario(jitteredGrid(), 2, 3),
-        ([t, i, lines]) => void (check(t, i, lines, true, ok % ORACLE_EVERY === 0) && ok++),
-      ),
+      fc.property(scenario(jitteredGrid(), 2, 3), ([t, i, lines]) => {
+        if (check(t, i, lines, true, ok % ORACLE_EVERY === 0)) ok++;
+      }),
     );
     expect(ok).toBeGreaterThan(FC_RUNS * 0.8);
   });
@@ -147,10 +145,9 @@ describe('cuts inside a set (topology rule)', () => {
   it('brick tiling with slanted, partly shared edges (T-junctions): no overlaps, rule holds', () => {
     let ok = 0;
     fc.assert(
-      fc.property(
-        scenario(brickTiling(), 1, 1),
-        ([t, i, lines]) => void (check(t, i, lines, false, ok % ORACLE_EVERY === 0) && ok++),
-      ),
+      fc.property(scenario(brickTiling(), 1, 1), ([t, i, lines]) => {
+        if (check(t, i, lines, false, ok % ORACLE_EVERY === 0)) ok++;
+      }),
     );
     expect(ok).toBeGreaterThan(FC_RUNS * 0.95);
   });
@@ -158,10 +155,9 @@ describe('cuts inside a set (topology rule)', () => {
   it('brick tiling, random split plan (2 or 3 lines) of one field', () => {
     let ok = 0;
     fc.assert(
-      fc.property(
-        scenario(brickTiling(), 2, 3),
-        ([t, i, lines]) => void (check(t, i, lines, false, ok % ORACLE_EVERY === 0) && ok++),
-      ),
+      fc.property(scenario(brickTiling(), 2, 3), ([t, i, lines]) => {
+        if (check(t, i, lines, false, ok % ORACLE_EVERY === 0)) ok++;
+      }),
     );
     expect(ok).toBeGreaterThan(FC_RUNS * 0.8);
   });
