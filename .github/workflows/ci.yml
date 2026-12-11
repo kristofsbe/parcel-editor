@@ -50,6 +50,23 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           GATE_CHANGE: ${{ contains(github.event.pull_request.labels.*.name, 'gate-change') }}
         run: vp run proof:select --base "$BASE_SHA"
+      # Browser scenarios (proof/browser.ts) drive the demo build in Chromium.
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        if: ${{ steps.select.outputs.browser == 'true' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium headless shell and system packages
+        if: ${{ steps.select.outputs.browser == 'true' && steps.playwright-cache.outputs.cache-hit != 'true' }}
+        run: vp exec playwright install --with-deps --only-shell chromium
+      - name: Install system packages for Chromium
+        if: ${{ steps.select.outputs.browser == 'true' && steps.playwright-cache.outputs.cache-hit == 'true' }}
+        run: vp exec playwright install-deps chromium
+      - name: Build the demo
+        if: ${{ steps.select.outputs.browser == 'true' }}
+        run: node proof/browser.ts build
       - name: Run selected scenarios
         if: ${{ steps.select.outputs.scenarios != '' }}
         env:

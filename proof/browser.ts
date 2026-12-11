@@ -71,13 +71,13 @@ export function buildInputsHash(): string {
  * Builds the demo unless the build output matches the current inputs.
  * Returns how the build was obtained, for the assertion detail.
  */
-export function ensureDemoBuild(logPath: string): { built: boolean; ms: number } {
+export function ensureDemoBuild(logPath?: string): { built: boolean; ms: number } {
   const t0 = performance.now();
   const stamp = existsSync(BUILD_STAMP) ? readFileSync(BUILD_STAMP, 'utf8').trim() : '';
   if (existsSync(join(BUILD_OUTPUT, 'config.json')) && stamp === buildInputsHash()) {
     return { built: false, ms: Math.round(performance.now() - t0) };
   }
-  const log = openSync(logPath, 'w');
+  const log = logPath === undefined ? 'inherit' : openSync(logPath, 'w');
   try {
     const result = spawnSync(join(DEMO_DIR, 'node_modules/.bin/vite'), ['build'], {
       cwd: DEMO_DIR,
@@ -85,10 +85,10 @@ export function ensureDemoBuild(logPath: string): { built: boolean; ms: number }
       timeout: 180_000,
     });
     if (result.status !== 0) {
-      throw new Error(`demo build failed (exit ${String(result.status)}); see build.log`);
+      throw new Error(`demo build failed (exit ${String(result.status)}); see the build log`);
     }
   } finally {
-    closeSync(log);
+    if (typeof log === 'number') closeSync(log);
   }
   // Hashed after the build: the build regenerates src/routeTree.gen.ts.
   writeFileSync(BUILD_STAMP, `${buildInputsHash()}\n`);
@@ -370,4 +370,15 @@ export async function until<T>(
     last = await read();
   }
   return last;
+}
+
+// `node proof/browser.ts build`: build the demo ahead of the scenarios (CI),
+// so they reuse it.
+if (import.meta.main) {
+  if (process.argv[2] !== 'build') {
+    console.error('usage: node proof/browser.ts build');
+    process.exit(2);
+  }
+  const { built, ms } = ensureDemoBuild();
+  console.log(built ? `demo built in ${ms} ms` : 'demo build is up to date');
 }

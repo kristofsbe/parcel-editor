@@ -13,7 +13,8 @@
 // A scenario that exists in <base> but not in HEAD fails the selection
 // unless GATE_CHANGE=true (the PR has the gate-change label).
 //
-// Writes `scenarios=<names>` to $GITHUB_OUTPUT when set; prints the
+// Writes `scenarios=<names>` and `browser=true|false` (a selected scenario
+// uses the browser harness) to $GITHUB_OUTPUT when set; prints the
 // selection either way. Exits 1 on a deleted scenario, 2 on bad input.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
@@ -71,6 +72,14 @@ export function parseCovers(source: string): string[] | undefined {
   const globs = [...body.matchAll(/'([^'\\]*)'|"([^"\\]*)"/g)].map((m) => m[1] ?? m[2] ?? '');
   const leftover = body.replaceAll(/'[^'\\]*'|"[^"\\]*"/g, '').replaceAll(/[\s,]/g, '');
   return leftover === '' ? globs : undefined;
+}
+
+/**
+ * True when a scenario imports the browser harness (proof/browser.ts or the
+ * demo helpers on top of it), so CI must install Chromium first.
+ */
+export function usesBrowser(source: string): boolean {
+  return /^import\b[^;]*\bfrom '\.\.\/(?:browser|demo)\.ts';/m.test(source);
 }
 
 export function selectScenarios(input: {
@@ -147,8 +156,11 @@ function main(): number {
   const listTree = (rev: string): string[] =>
     git(root, ['ls-tree', '-r', '-z', '--name-only', rev, '--', 'proof/scenarios/']).split('\0');
   const head: ScenarioInfo[] = [];
+  const browser = new Set<string>();
   for (const name of scenarioInventory(listTree('HEAD'))) {
-    const covers = parseCovers(readFileSync(join(root, `proof/scenarios/${name}.ts`), 'utf8'));
+    const source = readFileSync(join(root, `proof/scenarios/${name}.ts`), 'utf8');
+    if (usesBrowser(source)) browser.add(name);
+    const covers = parseCovers(source);
     if (covers === undefined) {
       console.error(
         `select-proof: proof/scenarios/${name}.ts needs \`export const covers = [...]\``,
@@ -181,9 +193,14 @@ function main(): number {
   }
   for (const reason of selection.reasons) console.log(`  ${reason}`);
   console.log(`selected: ${selection.scenarios.join(' ') || '(none: docs only)'}`);
+  const needsBrowser = selection.scenarios.some((name) => browser.has(name));
+  console.log(`browser: ${String(needsBrowser)}`);
   const output = process.env['GITHUB_OUTPUT'];
   if (output !== undefined && output !== '') {
-    appendFileSync(output, `scenarios=${selection.scenarios.join(' ')}\n`);
+    appendFileSync(
+      output,
+      `scenarios=${selection.scenarios.join(' ')}\nbrowser=${String(needsBrowser)}\n`,
+    );
   }
   return 0;
 }
