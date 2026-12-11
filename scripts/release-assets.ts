@@ -91,10 +91,11 @@ run('node', [
 // Fixtures tarball: written in-process (ustar, sorted names, zero mtime and owner) so a
 // rebuild of the same commit gives the same bytes.
 const fixturesTar = `parcel-fixtures-${fixturesVersion}.tar.gz`;
-writeFileSync(
-  join(out, fixturesTar),
-  gzipSync(tarFiles(root, listFiles(root, 'fixtures')), { level: 9 }),
-);
+const fixturesGz = gzipSync(tarFiles(root, listFiles(root, 'fixtures')), { level: 9 });
+// The gzip header's OS byte depends on the platform zlib (macOS writes 19);
+// pin it to 3 (Unix) so local and CI builds give the same bytes.
+fixturesGz[9] = 3;
+writeFileSync(join(out, fixturesTar), fixturesGz);
 
 // Proof pack: docs/proof.md, proof summaries (proof/out) and test reports
 // (reports/), staged so the zip has a fixed layout.
