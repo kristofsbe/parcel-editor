@@ -194,6 +194,8 @@ export interface DemoSession {
   noErrors: () => Assertion;
   /** One assertion: no drag in the current page (pointer move with a button held, drag and drop). */
   noDrags: () => Promise<Assertion>;
+  /** One assertion: no mouse, pointer, touch or wheel input in the current page. */
+  noMouse: () => Promise<Assertion>;
   /** How the demo was built and served (for assertion details). */
   setup: Assertion;
   /** Stops tracing, closes the context, saves video and trace; asserts on them. */
@@ -245,6 +247,29 @@ export async function openDemo(
     w.document.addEventListener('pointermove', onMove, true);
     w.document.addEventListener('mousemove', onMove, true);
     w.document.addEventListener('dragstart', () => (w.__proofDrags += 1), true);
+    // Counts mouse, pointer, touch and wheel input; a click from the keyboard
+    // (Enter or Space on a button) has detail 0 and is not counted.
+    const m = globalThis as unknown as { __proofMouse: Record<string, number> };
+    m.__proofMouse = {};
+    const onInput = (event: { type: string; isTrusted: boolean; detail?: number }) => {
+      if (!event.isTrusted || (event.type === 'click' && (event.detail ?? 0) === 0)) return;
+      m.__proofMouse[event.type] = (m.__proofMouse[event.type] ?? 0) + 1;
+    };
+    for (const type of [
+      'pointerdown',
+      'pointerup',
+      'pointermove',
+      'mousedown',
+      'mouseup',
+      'mousemove',
+      'click',
+      'dblclick',
+      'contextmenu',
+      'wheel',
+      'touchstart',
+    ]) {
+      w.document.addEventListener(type, onInput as never, true);
+    }
   });
   const page = await context.newPage();
   page.setDefaultTimeout(15_000);
@@ -335,6 +360,17 @@ export async function openDemo(
         'no drag events',
         drags === 0,
         `${drags} pointer moves with a button held or drag starts since the last page load`,
+      );
+    },
+    noMouse: async () => {
+      const counts = await page.evaluate(
+        () => (globalThis as unknown as { __proofMouse: Record<string, number> }).__proofMouse,
+      );
+      const seen = Object.entries(counts).map(([type, n]) => `${type} ${n}`);
+      return check(
+        'no mouse, pointer, touch or wheel input',
+        seen.length === 0,
+        seen.length === 0 ? 'none since the last page load' : seen.join(', '),
       );
     },
     finish: async () => {

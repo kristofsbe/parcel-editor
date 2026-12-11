@@ -249,3 +249,43 @@ export async function typeAndApply(field: Locator, text: string): Promise<void> 
   await field.fill(text);
   await field.press('Enter');
 }
+
+/** True when `locator` is the focused element. */
+export async function hasFocus(locator: Locator): Promise<boolean> {
+  return locator.evaluate((el) => el === el.ownerDocument.activeElement);
+}
+
+/** Tag and label of the focused element, for details ("input: Name of Parcel 1"). */
+export async function focusedLabel(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const doc = (globalThis as unknown as { document: { activeElement: unknown } }).document;
+    const el = doc.activeElement as {
+      tagName: string;
+      getAttribute: (name: string) => string | null;
+      labels?: { textContent: string | null }[] | null;
+      textContent: string | null;
+    } | null;
+    if (el === null) return 'nothing';
+    const label =
+      el.getAttribute('aria-label') ?? el.labels?.[0]?.textContent ?? el.textContent ?? '';
+    return `${el.tagName.toLowerCase()}: ${label.trim().replaceAll(/\s+/g, ' ')}`;
+  });
+}
+
+/** Presses Tab until `target` has focus; returns the number of presses. */
+export async function tabTo(page: Page, target: Locator, max = 150): Promise<number> {
+  await target.waitFor({ state: 'attached' });
+  for (let presses = 0; presses <= max; presses++) {
+    if (await hasFocus(target)) return presses;
+    await page.keyboard.press('Tab');
+  }
+  throw new Error(
+    `Tab did not reach the target in ${max} presses; focus on ${await focusedLabel(page)}`,
+  );
+}
+
+/** Replaces the text of the focused field by typing, as a keyboard user does. */
+export async function retype(page: Page, text: string): Promise<void> {
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.type(text);
+}
