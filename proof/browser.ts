@@ -201,7 +201,18 @@ export interface DemoSession {
 }
 
 /** Builds (or reuses) and serves the demo, then opens a recorded browser context. */
-export async function openDemo(ctx: ScenarioContext): Promise<DemoSession> {
+export interface DemoOptions {
+  /**
+   * Leave dialogs (confirm, beforeunload) to the scenario. By default a
+   * dialog is dismissed and counted as an error.
+   */
+  handleDialogs?: boolean;
+}
+
+export async function openDemo(
+  ctx: ScenarioContext,
+  options: DemoOptions = {},
+): Promise<DemoSession> {
   const build = ensureDemoBuild(join(ctx.outDir, 'build.log'));
   const server = await startDemoServer(ctx);
 
@@ -246,10 +257,12 @@ export async function openDemo(ctx: ScenarioContext): Promise<DemoSession> {
   page.on('requestfailed', (request) =>
     errors.push(`request failed: ${request.url()} ${request.failure()?.errorText ?? ''}`),
   );
-  page.on('dialog', (dialog) => {
-    errors.push(`unexpected dialog: ${dialog.type()} ${dialog.message()}`);
-    void dialog.dismiss();
-  });
+  if (options.handleDialogs !== true) {
+    page.on('dialog', (dialog) => {
+      errors.push(`unexpected dialog: ${dialog.type()} ${dialog.message()}`);
+      void dialog.dismiss();
+    });
+  }
 
   const axeSource = createRequire(join(DEMO_DIR, 'package.json')).resolve('axe-core/axe.min.js');
   const tracePath = join(ctx.outDir, 'trace.zip');
