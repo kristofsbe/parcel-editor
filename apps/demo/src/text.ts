@@ -5,7 +5,7 @@ export const TEXT = {
   appName: 'Parcel editor demo',
   skipLink: 'Skip to main content',
   footer:
-    'Parcels are saved in this browser only (localStorage). The sample data is made up. Areas are planar areas in Belgian Lambert 2008 (EPSG:3812).',
+    'Parcels are saved in this browser only (localStorage). The sample fields are traced roughly on an aerial photo; their names and crops are made up. Areas are planar areas in Belgian Lambert 2008 (EPSG:3812).',
   loading: 'Loading saved parcel sets…',
   list: {
     title: 'Parcel sets',
@@ -19,7 +19,8 @@ export const TEXT = {
     colActions: 'Actions',
     invalidArea: 'Not valid',
     empty: 'No parcel sets are saved in this browser yet.',
-    sampleOffer: 'Start with a sample set of five fields, or create an empty set.',
+    sampleOffer:
+      'Start with a sample set of five fields on farmland in Haspengouw, or create an empty set.',
     addSample: 'Add the sample set',
     sampleAdded: 'Sample set added.',
     createHeading: 'New parcel set',
@@ -87,6 +88,26 @@ export const TEXT = {
     reviewTotals: (count: number, area: string, savedCount: number) =>
       `${count} ${count === 1 ? 'parcel' : 'parcels'}, ${area} in total. Last save: ${savedCount}.`,
     pieceOf: (parent: string) => `split from ${parent}`,
+  },
+  map: {
+    aerial: 'Aerial photo',
+    aerialAttribution: 'Aerial photo © Digitaal Vlaanderen',
+  },
+  search: {
+    heading: 'Find a place',
+    label: 'Address or place in Belgium',
+    button: 'Search',
+    searching: 'Searching…',
+    empty: 'Type an address or place name first.',
+    resultsHeading: 'Places found',
+    found: (count: number) =>
+      `${count} ${count === 1 ? 'place' : 'places'} found. Choose one to show it on the map.`,
+    none: (query: string) => `No places found for “${query}”.`,
+    failed: 'The place search did not answer. Try again later.',
+    moved: (label: string) => `Map moved to ${label}.`,
+    attribution: 'Search results ©',
+    attributionName: 'OpenStreetMap contributors',
+    attributionLink: 'https://www.openstreetmap.org/copyright',
   },
   notFound: {
     title: 'Page not found',

@@ -38,6 +38,11 @@
     outline-offset: 2px;
   }
 
+  /* The editor's map fills most of the window, and keeps a usable height on phones. */
+  .demo-editor {
+    --pe-map-height: max(22rem, calc(100dvh - 12rem));
+  }
+
   dialog::backdrop {
     background: rgb(15 23 42 / 0.5);
   }

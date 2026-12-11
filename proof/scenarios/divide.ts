@@ -18,7 +18,7 @@ import { type Assertion, type ScenarioContext, check, mulberry32 } from '../lib.
 
 export const covers = ['apps/demo/**', 'pnpm-lock.yaml'];
 
-/** The rectangular sample fields; all are larger than 2,500 m². */
+/** The convex sample fields; all are larger than 2,500 m². */
 const FIELDS = ['North field', 'West meadow', 'South field', 'Pond meadow'];
 const SPLIT_OFF_M2 = 2500;
 

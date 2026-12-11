@@ -29,6 +29,7 @@ import { createServer } from 'node:net';
 import { join, resolve } from 'node:path';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import { type Assertion, type ScenarioContext, check } from './lib.ts';
+import { describeNetwork, guardNetwork, isCancelledTile, type NetworkLog } from './network.ts';
 
 export const ROOT = resolve(import.meta.dirname, '..');
 export const DEMO_DIR = join(ROOT, 'apps/demo');
@@ -186,11 +187,13 @@ export interface DemoSession {
   browser: Browser;
   /** Absolute URL of a demo path. */
   url: (path: string) => string;
-  /** Console errors, page errors and failed requests seen so far. */
+  /** Console errors, page errors, failed requests and blocked requests to other hosts so far. */
   errors: string[];
+  /** Requests that left the demo's own host: stubbed tiles and geocoder, blocked others. */
+  network: NetworkLog;
   /** One assertion: axe finds no WCAG A/AA violation in the page now. */
   axe: (label: string) => Promise<Assertion>;
-  /** One assertion: no console error, page error or failed request so far. */
+  /** One assertion: no console error, page error, failed request or request to another host so far. */
   noErrors: () => Assertion;
   /** One assertion: no drag in the current page (pointer move with a button held, drag and drop). */
   noDrags: () => Promise<Assertion>;
@@ -271,17 +274,22 @@ export async function openDemo(
       w.document.addEventListener(type, onInput as never, true);
     }
   });
+  const errors: string[] = [];
+  // Only the demo's own host; the aerial tiles and the geocoder get stub answers.
+  const ownOrigin = new URL(server.baseUrl).origin;
+  const network = await guardNetwork(context, ownOrigin, errors);
   const page = await context.newPage();
   page.setDefaultTimeout(15_000);
 
-  const errors: string[] = [];
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(`console: ${message.text()}`);
   });
   page.on('pageerror', (error) => errors.push(`page error: ${error.message}`));
-  page.on('requestfailed', (request) =>
-    errors.push(`request failed: ${request.url()} ${request.failure()?.errorText ?? ''}`),
-  );
+  page.on('requestfailed', (request) => {
+    const errorText = request.failure()?.errorText ?? '';
+    if (isCancelledTile(request.url(), errorText, ownOrigin)) network.tilesCancelled += 1;
+    else errors.push(`request failed: ${request.url()} ${errorText}`);
+  });
   if (options.handleDialogs !== true) {
     page.on('dialog', (dialog) => {
       errors.push(`unexpected dialog: ${dialog.type()} ${dialog.message()}`);
@@ -313,6 +321,7 @@ export async function openDemo(
     browser,
     url: (path) => new URL(path, server.baseUrl).href,
     errors,
+    network,
     setup: check(
       'demo build served in workerd',
       true,
@@ -348,9 +357,9 @@ export async function openDemo(
     },
     noErrors: () =>
       check(
-        'no console errors, page errors or failed requests',
+        'no console errors, page errors, failed requests or requests to other hosts',
         errors.length === 0,
-        errors.length === 0 ? 'none' : errors.slice(0, 10).join('; '),
+        `${errors.length === 0 ? 'none' : errors.slice(0, 10).join('; ')}. Network: ${describeNetwork(network)}`,
       ),
     noDrags: async () => {
       const drags = await page.evaluate(

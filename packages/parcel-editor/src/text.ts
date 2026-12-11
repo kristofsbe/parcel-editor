@@ -24,6 +24,8 @@ export const UI = {
   hintCut: 'Click the two end points of the cut line, outside the parcel or on its edge.',
   hintPlan: 'Click the two end points of each cut line. The plan is applied in one step.',
   zoomToParcels: 'Zoom to parcels',
+  backgroundLegend: 'Map background',
+  backgroundNone: 'None',
 
   cutStarted: 'Start of the cut line placed. Click the end point.',
   outsideGrid: 'That point lies outside the Belgian Lambert 2008 grid.',

@@ -25,7 +25,7 @@ export function Button({
 /** Polite status line; keep it mounted so changes are announced. */
 export function Status({ children }: { readonly children: ReactNode }) {
   return (
-    <p role="status" className="min-h-6 text-sm text-slate-700">
+    <p role="status" className="m-0 text-sm text-slate-700">
       {children}
     </p>
   );
