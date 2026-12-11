@@ -2,19 +2,22 @@ name: heavy
 
 # Slow checks that run once per release, not on every pull request (Kristof,
 # 2026-12-11: no nightly schedule for a demo repo): mutation testing of
-# parcel-geom with its critical-mutant list and floor, and the long property
-# runs (fixed seed and one random seed). release.yml calls this workflow before
-# it builds the assets; the reports go into the release proof pack.
+# parcel-geom with its critical-mutant list and floor, the long property runs
+# (fixed seed and one random seed), and a report-only Bombadil campaign against
+# the built demo. release.yml calls this workflow before it builds the assets;
+# the reports go into the release proof pack.
 on:
   workflow_call:
   workflow_dispatch:
-  # A pull request that changes the mutation gate or this workflow runs it too.
+  # A pull request that changes the mutation gate, Bombadil runner/spec or this workflow runs it too.
   pull_request:
     paths:
       - .github/workflows/heavy.yml
       - packages/parcel-geom/stryker.config.mjs
       - packages/parcel-geom/mutation/**
       - scripts/check-critical-mutants.ts
+      - scripts/bombadil.ts
+      - proof/bombadil/**
 
 permissions:
   contents: read
@@ -87,5 +90,33 @@ jobs:
         with:
           name: property-long-report
           path: reports/
+          if-no-files-found: error
+          retention-days: 30
+
+  heavy-bombadil:
+    name: heavy-bombadil
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+        with:
+          node-version-file: .node-version
+      # Bombadil uses full Chromium (no cache here because release.yml calls this workflow).
+      - name: Install full Chromium and system packages
+        run: vp exec playwright install --with-deps chromium
+      - name: Build the demo
+        run: node proof/browser.ts build
+      # Report-only: exits 0 on clean run or reported violations; appends to $GITHUB_STEP_SUMMARY.
+      - name: Run Bombadil campaign
+        run: node scripts/bombadil.ts --time-limit 180s --out reports/bombadil
+      - name: Upload Bombadil report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bombadil-report
+          path: reports/bombadil/
           if-no-files-found: error
           retention-days: 30

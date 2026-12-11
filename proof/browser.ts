@@ -144,15 +144,20 @@ async function stopServer(child: ChildProcess): Promise<void> {
   signalGroup('SIGKILL');
 }
 
+export interface PreviewServer {
+  readonly baseUrl: string;
+  readonly pid: number;
+  readonly stop: () => Promise<void>;
+}
+
 /**
  * Serves the demo build with `vite preview` (workerd through the Cloudflare
  * Vite plugin) on a free port. Returns the base URL once `/` answers 200.
+ * Callers must call `stop()` in a `finally` block.
  */
-export async function startDemoServer(
-  ctx: ScenarioContext,
-): Promise<{ baseUrl: string; pid: number }> {
+export async function startPreviewServer(logPath: string): Promise<PreviewServer> {
   const port = await freePort();
-  const log = openSync(join(ctx.outDir, 'server.log'), 'w');
+  const log = openSync(logPath, 'w');
   const child = spawn(
     join(DEMO_DIR, 'node_modules/.bin/vite'),
     ['preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'],
@@ -160,25 +165,45 @@ export async function startDemoServer(
     { cwd: DEMO_DIR, stdio: ['ignore', log, log], detached: true },
   );
   closeSync(log);
-  ctx.onCleanup(() => stopServer(child));
+  const stop = () => stopServer(child);
   const pid = child.pid;
-  if (pid === undefined) throw new Error('demo server did not start');
+  if (pid === undefined) {
+    await stop();
+    throw new Error('demo server did not start');
+  }
 
   const baseUrl = `http://127.0.0.1:${port}`;
   const deadline = Date.now() + SERVER_START_MS;
-  for (;;) {
-    if (exited(child)) {
-      throw new Error(`demo server exited early (${String(child.exitCode)}); see server.log`);
+  try {
+    for (;;) {
+      if (exited(child)) {
+        throw new Error(`demo server exited early (${String(child.exitCode)}); see server.log`);
+      }
+      try {
+        const response = await fetch(`${baseUrl}/`, { signal: AbortSignal.timeout(2_000) });
+        if (response.ok) return { baseUrl, pid, stop };
+      } catch {
+        // not listening yet
+      }
+      if (Date.now() > deadline) throw new Error('demo server not ready after 60 s');
+      await new Promise((r) => setTimeout(r, 250));
     }
-    try {
-      const response = await fetch(`${baseUrl}/`, { signal: AbortSignal.timeout(2_000) });
-      if (response.ok) return { baseUrl, pid };
-    } catch {
-      // not listening yet
-    }
-    if (Date.now() > deadline) throw new Error('demo server not ready after 60 s');
-    await new Promise((r) => setTimeout(r, 250));
+  } catch (error) {
+    await stop();
+    throw error;
   }
+}
+
+/**
+ * Serves the demo build with `vite preview` (workerd through the Cloudflare
+ * Vite plugin) on a free port and registers teardown on `ctx`.
+ */
+export async function startDemoServer(
+  ctx: ScenarioContext,
+): Promise<{ baseUrl: string; pid: number }> {
+  const server = await startPreviewServer(join(ctx.outDir, 'server.log'));
+  ctx.onCleanup(server.stop);
+  return { baseUrl: server.baseUrl, pid: server.pid };
 }
 
 export interface DemoSession {
