@@ -2,23 +2,24 @@
 
 # parcel-editor
 
-<!-- draft: docs/media/demo.gif (split plan preview, apply, areas) goes here once recorded -->
+![Split plan preview, apply, areas](docs/media/demo.gif)
 
 A React editor for drawing, splitting and naming land parcels on a map. Areas are planar areas in Belgian Lambert 2008 (EPSG:3812) on a 1 mm grid. The editor never produces an invalid or overlapping parcel, and everything works without dragging and without a mouse.
 
 - Live demo: https://parcel-editor.kristofs.be (parcels are stored in the browser; no backend).
 - Proof: [`docs/proof.md`](docs/proof.md) and the `proof-pack-vX.Y.Z.zip` asset on each [release](https://github.com/kristofsbe/parcel-editor/releases).
 
-Key numbers (release v0.2.1, see [`docs/proof.md`](docs/proof.md)):
+Key numbers (see [`docs/proof.md`](docs/proof.md); v0.3.1 release proof-pack mutation score pending):
 
-- 105 shared fixture cases; parcel-geom output over them published as `results.json`, and parcel-service checks the same cases against JTS.
-- Mutation score on parcel-geom 86.67 % (floor 78 %), 30 of 30 named critical mutants killed.
+- 124 shared fixture cases; parcel-geom output over them published as `results.json`, and parcel-service checks the same cases against JTS.
+- Mutation score on parcel-geom (v0.2.1): 86.67 % (floor 78 %), 30 of 30 named critical mutants killed; v0.3.1 mutation run pending.
 - Property tests: 1,000 runs per property on every pull request, 10,000 per release.
+- Bombadil DOM campaign (report-only): 1,211 actions, 0 violations.
 - axe: 0 violations against the WCAG 2.0, 2.1 and 2.2 A and AA rules in every browser test and proof scenario. This is an automatic check, not a conformance claim.
 
 ## 1. Recording
 
-- TODO: 60–90 s recording (`docs/media/`, or a release asset if over ~10 MB). Script: find a farm by address on the aerial photo, trace a real field, cut it along a ditch with a bent line, draw a split plan with crossing lines, split off exactly 2,500 m², rename a piece, undo; then keyboard only through the corner table with the simulated screen-reader output as subtitles; last, an invalid shape refused with its reason.
+- Full walkthrough: [docs/media/demo.mp4](docs/media/demo.mp4) (66 s, 5.4 MB, H.264, 1280×820). Covers address search on Flemish aerial orthophoto tiles, click-only field tracing, a bent polyline cut with undo and redo, a multi-polyline split plan with rename and atomic undo, dividing off 2,500 m², keyboard-only coordinate editing and cutting with subtitles simulated from the accessibility tree (Guidepup virtual screen reader, not a real screen reader), and refusal of a self-crossing cut line with its reason.
 
 ## 2. Architecture and claim
 
