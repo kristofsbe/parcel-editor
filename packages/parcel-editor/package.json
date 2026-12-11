@@ -1,0 +1,28 @@
+{
+  "name": "@kristofsbe/parcel-editor",
+  "version": "0.0.1",
+  "private": true,
+  "description": "React parcel editor: draw and split land parcels on a MapLibre map with single clicks.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "maplibre-gl": "6.22.0",
+    "terra-draw": "1.40.0",
+    "terra-draw-maplibre-gl-adapter": "1.5.0"
+  },
+  "devDependencies": {
+    "@guidepup/virtual-screen-reader": "0.32.1",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "peerDependencies": {
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
+  }
+}

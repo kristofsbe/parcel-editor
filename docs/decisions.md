@@ -152,6 +152,97 @@ parcel-service (Java) and alert-fanout pin parcel-editor outputs by release URL 
 
 - Changing a fixture or a rule means a new fixtures version and a new release; consumers move by changing URL and hash.
 
+## Spike 1: MapLibre 6 and Terra Draw in a React 19 component
+
+- Date: 2026-12-11
+- Status: pass
+
+### Setup
+
+- `packages/parcel-editor` (`@kristofsbe/parcel-editor` 0.0.1): MapLibre GL JS 6.22.0, Terra Draw 1.40.0, terra-draw-maplibre-gl-adapter 1.5.0; React 19.3.1 as a peer (`^19.3.0`). No wrapper library.
+- `src/map/useMapLibre.ts` creates the map in an effect and removes it in the cleanup. `src/map/terraDraw.ts` starts Terra Draw with two modes: `polygon` and `cut` (a LineString mode with `finishOnNthCoordinate: 2`). `src/ParcelEditor.tsx` renders the container and reports each placed point as `[lng, lat]` through `onPlace`, and the finished shape through `onFinish`.
+- Offline style: one background layer, no sources, no network.
+- Worker: `import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'` and `setWorkerUrl(workerUrl)` (the spike 6 setup); `optimizeDeps.exclude: ['maplibre-gl']`. Without them MapLibre 6 looks for the worker next to its own module (`new URL('./maplibre-gl-worker.mjs', import.meta.url)`), which does not exist after pre-bundling.
+- Tests: Vitest 5.1.2 browser mode through Vite+, Playwright provider, Chromium headless shell 159. Imports: `vite-plus/test`, `vite-plus/test/browser/context` (`userEvent`) and `vite-plus/test/browser-playwright` (provider, in `vite.config.ts`). Clicks are `userEvent.click(canvas, { position })`, which Playwright sends as move, press and release at one point (no drag).
+
+### Result
+
+- StrictMode mount, unmount and mount again: one live map and one Terra Draw instance after each mount, zero after unmount, one canvas in the container, no `console.error`.
+- Four single clicks place four corners; each reported `[lng, lat]` matches an independent Web Mercator calculation (512 px tiles) to 7 decimals. A click on the first corner closes the ring and places no fifth corner.
+- Two single clicks place both cut end points; the finished line has exactly those two points.
+- Evidence: `packages/parcel-editor/src/ParcelEditor.browser.test.tsx`, 3 tests, about 1 s.
+
+### Findings
+
+- Effect cleanups run in hook order, so a separate Terra Draw effect ran after `map.remove()` and threw in the adapter (`setData` of a removed source). `useMapLibre` therefore takes an `attach(map)` callback; its teardown runs before `map.remove()`.
+- Terra Draw reports finished features, not single clicks. The two modes subclass Terra Draw's modes and call a hook after `onClick`; a click that closes the polygon is not reported as a corner.
+- Terra Draw rewinds the finished ring to counter-clockwise (RFC 7946) and rounds coordinates to 9 decimals. The editor must treat the placed points, not Terra Draw's ring order, as its input; `parcel-geom` snaps them to the grid anyway.
+- terra-draw's `.d.ts` files use extensionless relative imports, which `moduleResolution: nodenext` cannot follow (its classes lose their base type). The editor package uses `module: preserve` and `moduleResolution: bundler`; it is only consumed through Vite.
+- pnpm 12's minimum release age held back `maplibre-gl@6.22.0` (published 2026-12-10); `vp add` added it to `minimumReleaseAgeExclude`.
+
+## Spike 5: WebGL2 in the CI browser
+
+- Date: 2026-12-11
+- Status: pass
+
+### Setup
+
+- `packages/parcel-editor/src/map/webgl2.browser.test.ts`: creates a WebGL2 context, then renders a MapLibre map with a blue background and a red GeoJSON square (the square goes through the worker) and `canvasContextAttributes: { preserveDrawingBuffer: true }`. It waits for `idle`, checks `map.loaded()` and that `map.painter.context.gl` is a `WebGL2RenderingContext`, and reads the centre and corner pixels with `readPixels`.
+- Playwright 1.65.2 (exact). `@vitest/browser-playwright` 5.1.2 accepts any `playwright` version. Browser: `chromium-headless-shell` 159.0.8154.6, the default for `headless: true`.
+- Chromium flags: none added. Playwright's default switches already include `--enable-unsafe-swiftshader`, and the headless shell renders WebGL2 through ANGLE on SwiftShader (Vulkan) without a GPU.
+- CI job `browser` in `.github/workflows/ci.yml`: Playwright browsers cached on the lockfile hash (`actions/cache` v6.1.0), `playwright install --with-deps --only-shell chromium` on a cache miss and `playwright install-deps chromium` on a hit, then `vp run test:browser --reporter=verbose`.
+
+### Result
+
+- Renderer on `ubuntu-latest`: `ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)`, user agent `HeadlessChrome/159.0.8154.6` on X11 Linux x86_64. Locally (macOS arm64) the headless shell also uses SwiftShader (`LLVM 10.0.0` device).
+- Centre pixel `[255, 0, 0, 255]`, corner pixel `[0, 0, 255, 255]`.
+- CI (PR #4, first run, cache miss): job `browser` 34 s in total; Playwright install with system packages 14 s, 7 browser tests in 2.7 s.
+
+## Spike 7: Guidepup virtual screen reader with a controlled React input
+
+- Date: 2026-12-11
+- Status: pass
+
+### Setup
+
+- `@guidepup/virtual-screen-reader` 0.32.1 (exact) in Vitest browser mode (Chromium). Test: `packages/parcel-editor/src/a11y/virtualScreenReader.browser.test.tsx`, a controlled `<input>` and an `aria-live="polite"` paragraph in StrictMode.
+- All transcripts are simulated from the accessibility tree, not taken from a real screen reader.
+
+### Result
+
+- `virtual.start()`, `virtual.next()` to the text box, `virtual.type('North field')`: the controlled value updates and the spoken-phrase log contains `polite: Parcel name set to North field` (one live-region phrase per keystroke, then `textbox, Parcel name, North field`).
+- After `virtual.start()`, Playwright typing through `userEvent.type()` also updates the controlled value, and the live-region phrase is logged.
+- 0.33.0 passed the same two tests in Chromium; the reported break (typing into controlled React inputs after `start()`) did not reproduce in browser mode. The pin stays at 0.32.1 as planned; revisit before upgrading.
+
+## Spike 2: Bombadil on non-canvas controls
+
+- Date: 2026-12-11
+- Status: pass (report-only, not in CI)
+
+### Setup
+
+- Bombadil 0.8.1 (`@antithesishq/bombadil`), run with `vp dlx @antithesishq/bombadil@0.8.1` (not a dependency). The npm package ships native binaries for linux-x64, linux-arm64 and darwin-arm64 only, and the specification modules are built into the binary.
+- Fixture: `spikes/bombadil/parcels.html`, a static page with buttons (add, remove, clear names) and a table with text inputs. It has a planted bug: "Remove last parcel" on an empty table still lowers the count. Opened as a `file://` origin, so no server is needed.
+- Specification: `spikes/bombadil/spec.js` (JavaScript: the package is not installed, so it is kept out of the type check and lint), the default properties plus `count_matches_rows` (shown count equals table rows). `always` comes from `@antithesishq/bombadil`, not from `/browser` as the package README shows; importing it from `/browser` fails with `TypeError: not a callable function`.
+- Command: `bombadil browser test --headless --time-limit 90s file://<repo>/spikes/bombadil/parcels.html spikes/bombadil/spec.js`.
+
+### Result
+
+- 90 s campaign, about 4,300 actions (clicks, typing random Unicode, keys, reloads). The planted bug was found 0.2 s in (`shownCount = -1, rowCount = 0`); exit code 2 with violations, a 28 MB trace and a `--reproduce` command. No other default property fired.
+- Bombadil finds Chrome on its own (`/Applications/Google Chrome.app` on macOS, `google-chrome`/`chromium` on Linux, or the `CHROME` variable). A nightly job needs a Chrome on the runner or `CHROME` pointing at Playwright's Chromium.
+- Time used: about 10 minutes of the 45-minute box. Nightly use stays as planned: report-only, aimed at the table and split-plan panel; findings become Playwright regressions.
+
+## ADR-004: Editor dependencies and test projects
+
+Date: 2026-12-11. Status: accepted.
+
+### Decision
+
+- `packages/parcel-editor` depends on maplibre-gl 6.22.0, terra-draw 1.40.0 and terra-draw-maplibre-gl-adapter 1.5.0, with React 19.3 as a peer. These are the plan's choices; spikes 1 and 5 confirm them.
+- Test-only: @guidepup/virtual-screen-reader 0.32.1 (spike 7), playwright 1.65.2 and @vitest/browser-playwright 5.1.2 (browser mode, spike 5). Bombadil runs through `vp dlx` and is not a dependency.
+- Vitest projects: every package keeps its own `vite.config.ts`. Project names start with `unit:` (Node; `vp run verify` runs `--project 'unit:*'`) or `browser:` (Chromium; `vp run test:browser` and the CI `browser` job). A package's setup files and seeds therefore always apply.
+- `@kristofsbe/parcel-editor` stays `private` until it has a build, so the release script does not pack it yet.
+
 ## Rejected agent changes
 
 Agent changes that a gate or review rejected, with the check that caught them.
