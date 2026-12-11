@@ -71,7 +71,7 @@
   },
   "sharedEdgeRule": {
     "rule": "Each exact point where a cut meets a parcel boundary (or where two cuts cross) is computed once and snapped once with the snapping rule. The same snapped vertex is inserted into every ring whose boundary contains the exact point: both pieces, the parent, and every neighbour that shares the edge, in the same operation.",
-    "partlySharedEdges": "If a neighbour shares only part of the edge, first insert the end points of the shared part into both edges (each is a vertex of the other ring and lies exactly on the edge, so nothing moves). The snapped vertex then goes into identical edges in both rings.",
+    "partlySharedEdges": "If a neighbour shares only part of the edge, first insert the end points of the shared part into both edges (each is a vertex of the other ring and lies exactly on the edge, so nothing moves). The snapped vertex then goes into identical edges in both rings. This applies to every target edge that gets a snapped vertex, also when the exact point lies outside the shared part (fixture partly-shared-edge-cut-outside-shared-part).",
     "which": "A neighbour is affected when the exact (unsnapped) point lies strictly inside one of its edges. Points at existing vertices change nothing.",
     "validation": "After the operation every ring must be valid and no two interiors may intersect; otherwise the whole operation is refused with cut-snap-invalid.",
     "fixtures": "neighbour-cut.json"

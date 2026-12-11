@@ -180,9 +180,30 @@ export function lineAtOffset(sw: Sweep, k: bigint): GridLine {
   const m = floorDiv(2n * along + n2, 2n * n2);
   qx += m * dx;
   qy += m * dy;
+  // Keep both endpoints inside the extent (a parcel near the extent edge would
+  // otherwise get an out-of-extent line); an endpoint may then lie on the boundary.
+  let lo = -sw.reach;
+  let hi = sw.reach;
+  const clip = (q: bigint, d: bigint, min: number, max: number): void => {
+    if (d === 0n) return;
+    // q + t * d lies in [min, max] for t in [ceil(a / |d|), floor(b / |d|)].
+    const a = d > 0n ? BigInt(min) - q : q - BigInt(max);
+    const b = d > 0n ? BigInt(max) - q : q - BigInt(min);
+    const nd = d > 0n ? d : -d;
+    const tMin = -floorDiv(-a, nd);
+    const tMax = floorDiv(b, nd);
+    if (tMin > lo) lo = tMin;
+    if (tMax < hi) hi = tMax;
+  };
+  clip(qx, dx, GRID.extent.minX, GRID.extent.maxX);
+  clip(qy, dy, GRID.extent.minY, GRID.extent.maxY);
+  if (lo >= hi) {
+    lo = -sw.reach;
+    hi = sw.reach;
+  }
   return [
-    [Number(qx - sw.reach * dx), Number(qy - sw.reach * dy)],
-    [Number(qx + sw.reach * dx), Number(qy + sw.reach * dy)],
+    [Number(qx + lo * dx), Number(qy + lo * dy)],
+    [Number(qx + hi * dx), Number(qy + hi * dy)],
   ];
 }
 

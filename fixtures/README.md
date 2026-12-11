@@ -16,7 +16,7 @@ Shared test cases for parcel geometry. `packages/parcel-geom` is tested against 
 | `cut.json`           | 24    | Single cuts: convex, concave, through vertices, along edges, snapping, minimum area |
 | `split-plan.json`    | 14    | Several lines at once: crossings, concurrent lines, parallel lines, refusals        |
 | `divide.json`        | 10    | Split off an area, equal parts, concave angle refusal                               |
-| `neighbour-cut.json` | 10    | Cuts next to neighbours: shared and partly shared edges, T-junctions                |
+| `neighbour-cut.json` | 11    | Cuts next to neighbours: shared and partly shared edges, T-junctions                |
 | `roundtrip.json`     | 9     | Grid points and their WGS84 form                                                    |
 
 Each case has a stable kebab-case `id`, a `description`, an `input` in grid millimetres and an `expected` outcome. Expected values were worked out by hand from the rules in `grid.json` (checked with a separate BigInt calculation), not taken from the implementation. Where a case has no hand-computable value (for example `pieceAreas2Mm2` on a slanted field), only the checkable parts are given (piece count, tolerance).
@@ -41,7 +41,7 @@ Fixtures use EPSG:3812 in integer millimetres. parcel-service's API uses EPSG:38
 
 - A point computed by a cut (where a cut meets a boundary, or where two cuts cross) is rounded to the 1 mm grid once, per axis, with floor(v + 1/2): round half toward +infinity (50000.5 becomes 50001, -0.5 becomes 0). This is Java `Math.round` and JTS `PrecisionModel(1.0)`, applied to the exact value. Compute the intersection exactly (rationals) before rounding; a double can land on the wrong side of a tie. Intersections at existing vertices are used as they are.
 - The same snapped vertex is inserted into every ring whose boundary contains the exact point: both pieces, the parent and every neighbour sharing that edge, in the same operation.
-- If a neighbour shares only part of the edge, the end points of the shared part are first inserted into both edges (they lie exactly on the edge, so nothing moves); the snapped vertex then goes into identical edges.
+- If a neighbour shares only part of the edge, the end points of the shared part are first inserted into both edges (they lie exactly on the edge, so nothing moves); the snapped vertex then goes into identical edges. This holds for every edge that gets a snapped vertex, also when the exact point lies outside the shared part.
 - Afterwards every ring must be valid and no two interiors may intersect, or the whole operation is refused (`cut-snap-invalid`).
 
 ### WGS84 round trip (`wgs84`)

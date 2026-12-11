@@ -131,7 +131,7 @@ export function splitPlanInSet(
   const first = planChords(target.polygon, ring, lines, options.minAreaMm2);
   if (!first.ok) return first;
 
-  // Conform partially shared edges around every boundary point that will be snapped.
+  // Conform partially shared edges on every edge that gets a snapped boundary point.
   const others = set
     .map((p, i) => ({ index: i, parcel: p, ring: vertices(p.polygon) }))
     .filter((o) => o.index !== targetIndex);
@@ -146,7 +146,10 @@ export function splitPlanInSet(
         for (let e = 0; e < o.ring.length; e++) {
           const u = at(o.ring, e);
           const v = at(o.ring, e + 1);
-          if (!strictlyInside(u, v, bp.point)) continue;
+          // Any neighbour edge that shares part of the cut edge, whether or not the
+          // exact point lies in the shared part: the snapped vertex bends only the
+          // sub-edge that contains it, so every shared part must end at a vertex.
+          if (!collinearOverlap(p, q, u, v)) continue;
           for (const w of [u, v])
             if (pointStrictlyInside(p, q, w)) addExtra(targetExtra, bp.edge, w);
           for (const w of [p, q])

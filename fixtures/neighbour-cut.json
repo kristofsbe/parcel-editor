@@ -175,6 +175,57 @@
       }
     },
     {
+      "id": "partly-shared-edge-cut-outside-shared-part",
+      "description": "As partly-shared-slanted-edge without b: c shares only the upper part of a's slanted edge and the cut meets the edge below it. The junction (118000, 60000) is still added to a first, so a's upper piece keeps the edge c has; c is unchanged.",
+      "input": {
+        "parcels": [
+          {
+            "id": "a",
+            "ring": [
+              [650000000, 670000000],
+              [650100000, 670000000],
+              [650130000, 670100000],
+              [650000000, 670100000],
+              [650000000, 670000000]
+            ]
+          },
+          {
+            "id": "c",
+            "ring": [
+              [650118000, 670060000],
+              [650200000, 670060000],
+              [650200000, 670100000],
+              [650130000, 670100000],
+              [650118000, 670060000]
+            ]
+          }
+        ],
+        "targetId": "a",
+        "lines": [
+          [
+            [649990000, 670050001],
+            [650150000, 670050001]
+          ]
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "pieceCount": 2,
+        "pieceAreas2Mm2": ["10750215000", "12249767000"],
+        "inserted": [
+          [650000000, 670050001],
+          [650115000, 670050001]
+        ],
+        "neighbours": [
+          {
+            "id": "c",
+            "vertexCount": 4,
+            "area2Mm2": "6080000000"
+          }
+        ]
+      }
+    },
+    {
       "id": "t-junction-neighbour-edge-longer",
       "description": "b's west edge is longer than a's east edge; a's corners and the snapped vertex are inserted into b.",
       "input": {
