@@ -509,7 +509,11 @@ describe('split plan', () => {
     expect(s4.draft.preview.ok && s4.draft.preview.pieces.length).toBe(4);
 
     // Cannot remove a point from a 2-point line.
-    const twoPt = run(s0, { type: 'startSplitPlan', parcelId: 'f' }, { type: 'addPlanLine', line: line(m(50, -5), m(50, 65)) });
+    const twoPt = run(
+      s0,
+      { type: 'startSplitPlan', parcelId: 'f' },
+      { type: 'addPlanLine', line: line(m(50, -5), m(50, 65)) },
+    );
     expect(refusedWith(twoPt, { type: 'removePlanLinePoint', lineIndex: 0, index: 0 }).reason).toBe(
       'cut-point-count',
     );

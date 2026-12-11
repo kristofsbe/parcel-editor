@@ -8,8 +8,7 @@
 
 const corner = (i: number): string => `corner ${i + 1}`;
 const cutPoint = (i: number): string => `cut point ${i + 1}`;
-const planPoint = (lineIndex: number, i: number): string =>
-  `line ${lineIndex + 1} point ${i + 1}`;
+const planPoint = (lineIndex: number, i: number): string => `line ${lineIndex + 1} point ${i + 1}`;
 
 export const UI = {
   editorLabel: 'Parcel editor',

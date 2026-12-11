@@ -105,13 +105,9 @@ export function CutLinePointsTable({
               const northId = pointField(i, 'north');
               const [lon, lat] = fromGrid(p);
               const eastLabel =
-                lineIndex === undefined
-                  ? UI.cutPointEastOf(i)
-                  : UI.planPointEastOf(lineIndex, i);
+                lineIndex === undefined ? UI.cutPointEastOf(i) : UI.planPointEastOf(lineIndex, i);
               const northLabel =
-                lineIndex === undefined
-                  ? UI.cutPointNorthOf(i)
-                  : UI.planPointNorthOf(lineIndex, i);
+                lineIndex === undefined ? UI.cutPointNorthOf(i) : UI.planPointNorthOf(lineIndex, i);
               const sr = lineIndex === undefined ? UI.cutPointSr(i) : UI.planPointSr(lineIndex, i);
               return (
                 <tr key={i}>

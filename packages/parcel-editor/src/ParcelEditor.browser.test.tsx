@@ -62,9 +62,7 @@ describe('ParcelEditor: click only', () => {
     await vi.waitFor(() => expect(status()).toBe('Cut point 1 placed.'));
     // Interior bend point: live preview reports endpoint inside.
     await userEvent.click(canvas, { position: { x: 340, y: 200 } });
-    await vi.waitFor(() =>
-      expect(status()).toMatch(/^Cut point 2 placed\. Cannot finish yet:/),
-    );
+    await vi.waitFor(() => expect(status()).toMatch(/^Cut point 2 placed\. Cannot finish yet:/));
     expect((await ui.source('preview')).features).toHaveLength(0);
     // Exit point outside: live preview shows 2 pieces before finishing!
     await userEvent.click(canvas, { position: { x: 280, y: 360 } });
@@ -165,9 +163,9 @@ describe('ParcelEditor: click only', () => {
     await userEvent.click(page.getByRole('button', { name: 'Finish line' }));
     const selfText = 'Cut line refused: the cut line crosses or touches itself.';
     await vi.waitFor(() => expect(ui?.alert()).toBe(selfText));
-    expect(page.getByRole('region', { name: 'Cut line for Field' }).element().textContent).toContain(
-      selfText,
-    );
+    expect(
+      page.getByRole('region', { name: 'Cut line for Field' }).element().textContent,
+    ).toContain(selfText);
 
     // Clear and try a re-entering polyline (goes through, exits, re-enters).
     await userEvent.click(page.getByRole('button', { name: 'Cancel cut' }));
@@ -178,9 +176,9 @@ describe('ParcelEditor: click only', () => {
     const reenterText =
       'Cut line refused: the cut line leaves the parcel and comes back, or touches the edge from inside, and would make more than two pieces.';
     await vi.waitFor(() => expect(ui?.alert()).toBe(reenterText));
-    expect(page.getByRole('region', { name: 'Cut line for Field' }).element().textContent).toContain(
-      reenterText,
-    );
+    expect(
+      page.getByRole('region', { name: 'Cut line for Field' }).element().textContent,
+    ).toContain(reenterText);
     expect(parcelNames(ui.host)).toEqual(['Field']);
   });
 });
@@ -212,7 +210,7 @@ describe('ParcelEditor: split plan and divide', () => {
     }
     await vi.waitFor(() => expect(ui?.status()).toMatch(/^Split plan: 3 lines, 7 pieces: /));
     // Committed plan line points are editable in place.
-    await userEvent.click(page.getByText('Edit points').first());
+    await userEvent.click(page.getByText('Edit points of line 1'));
     const bendNorth = page.getByLabelText('North of line 1 point 2 in metres');
     await userEvent.fill(bendNorth, '670022.000');
     await userEvent.keyboard('{Enter}');

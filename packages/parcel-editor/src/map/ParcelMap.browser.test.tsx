@@ -125,7 +125,9 @@ describe('ParcelMap (MapLibre 6 + Terra Draw)', () => {
       await userEvent.click(canvas, { position: { x, y } });
     }
     expect(placed.map((p) => p.kind)).toEqual(['cut-end', 'cut-end', 'cut-end']);
-    placed.forEach((p, i) => near(p.lngLat, pixelToLngLat(points[i] ?? [0, 0], center, zoom, size)));
+    placed.forEach((p, i) =>
+      near(p.lngLat, pixelToLngLat(points[i] ?? [0, 0], center, zoom, size)),
+    );
     expect(finished).toHaveLength(0);
 
     // Clicking the last point again finishes the polyline without adding a fourth point.

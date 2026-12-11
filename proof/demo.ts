@@ -222,34 +222,29 @@ export function quadPoint(corners: readonly Corner[], u: number, v: number): [st
 }
 
 /**
- * Types cut line `count` (1-based) into the split plan form, adds it and
- * waits for the plan to report `count` lines (the form clears after that).
+ * Types a polyline cut line (2 or more points) into the split plan form,
+ * presses Finish line, and waits for the plan to report `count` lines.
  */
 export async function addPlanLine(
   page: Page,
   count: number,
-  start: readonly [string, string],
-  end: readonly [string, string],
+  points: readonly (readonly [string, string])[],
 ): Promise<string> {
-  const values = [start[0], start[1], end[0], end[1]];
-  const labels = ['Start east (m)', 'Start north (m)', 'End east (m)', 'End north (m)'];
-  for (const [i, label] of labels.entries()) {
-    await page.getByLabel(label, { exact: true }).fill(values[i] ?? '');
+  const eastField = page.getByLabel('East (m)', { exact: true });
+  const northField = page.getByLabel('North (m)', { exact: true });
+  for (const [i, [east, north]] of points.entries()) {
+    await eastField.fill(east);
+    await northField.fill(north);
+    await page.getByRole('button', { name: 'Add point', exact: true }).click();
+    await waitForStatus(page, new RegExp(`^Cut point ${i + 1} placed\\.`));
+    await until(
+      async () => `${await eastField.inputValue()}${await northField.inputValue()}`,
+      (joined) => joined === '',
+      'the point form to clear',
+    );
   }
-  await page.getByRole('button', { name: 'Add line', exact: true }).click();
-  const said = await waitForStatus(page, new RegExp(`^Split plan: ${count} lines?[,.]`));
-  // The form clears itself after the line is added; typing before that is lost.
-  await until(
-    async () => {
-      const texts = await Promise.all(
-        labels.map((label) => page.getByLabel(label, { exact: true }).inputValue()),
-      );
-      return texts.join('');
-    },
-    (joined) => joined === '',
-    'the line form to clear',
-  );
-  return said;
+  await page.getByRole('button', { name: 'Finish line', exact: true }).click();
+  return waitForStatus(page, new RegExp(`^Split plan: ${count} lines?[,.]`));
 }
 
 /** The saved value of the first set in the demo's storage (what the editor loaded). */

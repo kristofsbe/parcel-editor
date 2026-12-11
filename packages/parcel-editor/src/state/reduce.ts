@@ -120,7 +120,8 @@ function checkLine(line: unknown): Refusal | undefined {
   }
   for (let i = 0; i < line.length; i++) {
     const p = line[i] as GridPoint;
-    if (!inExtent(p)) return refusal('out-of-extent', `point (${p[0]}, ${p[1]}) is outside the grid`);
+    if (!inExtent(p))
+      return refusal('out-of-extent', `point (${p[0]}, ${p[1]}) is outside the grid`);
   }
   return undefined;
 }
@@ -768,7 +769,11 @@ function placeCutPoint(
     const next = [...d.points, s.point];
     const preview = cutPreview(state.document.parcels, targetId, next);
     return done(
-      { ...state, selection: targetId, draft: { kind: 'cutting', targetId, points: next, preview } },
+      {
+        ...state,
+        selection: targetId,
+        draft: { kind: 'cutting', targetId, points: next, preview },
+      },
       {
         kind: 'cut-point-placed',
         count: next.length,

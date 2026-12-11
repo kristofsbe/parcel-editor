@@ -283,7 +283,7 @@ The editor needs its views on top of the ADR-005 store: the map, the parcel and 
 ### Decision
 
 - `<ParcelEditor>` uses one `useParcelEditorStore`. The map, the tables, the panels, the buttons and the shortcuts all dispatch the same domain commands; no view keeps its own copy of the parcels.
-- Map: MapLibre draws everything from the store through GeoJSON sources (`map/mapData.ts`, `map/layers.ts`): parcels, the selected outline and corners, the drawing in progress, plan or divide lines and preview pieces. Terra Draw only turns clicks into points. Its polygon is dropped after every committed corner, so each click gives one `placeCorner`. A click within the snap distance (10 px by default, converted to mm at the current zoom) of the first corner closes the shape. Two clicks give a cut line: `cut` on the selected parcel, or `addPlanLine` while a split plan is open. (Superseded by ADR-011: cut lines are polylines of 2 to 64 points; the editor still finishes a line after two clicks until the bent-line UI follows.) Corners and cut ends snap to existing corners and edges. A click in select mode selects the parcel under it. WGS84 is converted only through parcel-geom's `toGrid`/`fromGrid`.
+- Map: MapLibre draws everything from the store through GeoJSON sources (`map/mapData.ts`, `map/layers.ts`): parcels, the selected outline and corners, the drawing in progress, plan or divide lines and preview pieces. Terra Draw only turns clicks into points. Its polygon is dropped after every committed corner, so each click gives one `placeCorner`. A click within the snap distance (10 px by default, converted to mm at the current zoom) of the first corner closes the shape. Two clicks give a cut line: `cut` on the selected parcel, or `addPlanLine` while a split plan is open. (Superseded by ADR-011 and ADR-012: cut lines are polylines of 2 to 64 points with click-to-place bends, live preview and editable point tables.) Corners and cut ends snap to existing corners and edges. A click in select mode selects the parcel under it. WGS84 is converted only through parcel-geom's `toGrid`/`fromGrid`.
 - Keyboard: the map canvas takes focus (arrow keys pan, + and - zoom) and has zoom buttons. Everything else has native labelled controls: radio buttons for the click mode, text fields that apply on Enter or blur and restore on Escape, buttons with visible text extended by screen-reader text so the accessible name starts with the visible label (SC 2.5.3). Coordinates are typed as EPSG:3812 metres with up to 3 decimals and converted to integer mm without floating-point arithmetic.
 - Focus: after a command, focus goes to the element the command asks for, using the effect of the outcome (for example the corner index after `validate()` reorders the ring, or the first piece's name after a split). If the focused element disappears, focus goes to the Parcels heading. Undo and Redo use `aria-disabled`, not `disabled`, so they keep focus when they run out of steps.
 - Shortcuts: Ctrl/Cmd+Z undo, Shift+Ctrl/Cmd+Z redo, Escape cancels a drawing, plan or divide preview. They are listed in the UI and set as `aria-keyshortcuts`. They do nothing while a text field holds unapplied text, so the browser's own text undo still works there.
@@ -454,7 +454,31 @@ ADR-010 B: cutting along a ditch or a bent field edge needs more than a straight
 
 - parcel-service must apply the same checks in the same order for contract-v0.4.0; a one-point line is now `cut-point-count`, not `non-integer-coordinate`.
 - The arrangement is quadratic in the number of chord segments of a plan (at most 63 per line); plans in the editor stay small.
-- B2 (editor): bend clicks, Finish line (Enter, a click on the last point, the Finish button), cut-line points in the table, live preview, proof scenarios and the video script.
+- B2 (editor): implemented in ADR-012 (bend clicks, Finish line via Enter/last-point click/button, cut-line point tables, live preview, updated proof scenarios).
+
+## ADR-012: Polyline cut-line UI
+
+Date: 2026-12-11. Status: accepted. Completes the editor UI for ADR-011 (polyline cut lines of 2 to 64 points).
+
+### Context
+
+ADR-011 added polyline cut lines to `@kristofsbe/parcel-geom` and fixtures 0.2.0, but the editor still stopped after two clicks (`finishOnNthCoordinate: 2`) and accepted only two-point lines in its state and split-plan form.
+
+### Decision
+
+- **State (`packages/parcel-editor/src/state/`):** `cut` and `addPlanLine` accept `CutLine` (2 to 64 grid points, checked in `checkOrder.cut` order). The store holds the active cut line so map clicks, keyboard shortcuts and tables stay in sync:
+  - Single cut draft: `draft.kind === 'cutting'` with `{ targetId, points, preview }` (live `cutInSet` preview from 2 points onward).
+  - Split plan draft: `draft.kind === 'split-plan'` keeps `lines: readonly CutLine[]`, `preview`, plus `pendingLine` and `pendingPreview` (live `splitPlanInSet` preview of `[...lines, pendingLine]` from 2 points onward).
+  - Pure reducer commands for the active cut line: `placeCutPoint` (with snapping and 64-point limit), `setCutPointCoordinate`, `insertCutPoint` (midpoint when omitted), `removeCutPoint`, `removeLastCutPoint`, `finishCutLine` (applies split or appends plan line; keeps draft open on refusal with exact reason), `cancelCutLine` (clears `pendingLine` in a split plan or cancels `cutting`).
+  - Committed plan lines are editable in place via `setPlanLinePoint`, `insertPlanLinePoint` and `removePlanLinePoint` (keeping every committed line a valid two-piece cut).
+- **Map & Terra Draw:** `CutClickMode` drops `finishOnNthCoordinate: 2`, and `resetAfterPlace` resets Terra Draw after every `cut-end` click just like `corner`, so every map click reports one point to `<ParcelEditor>`. Clicking within `snapPixels` of the last placed point when at least 2 points are placed calls `finishCutLine`; otherwise `placeCutPoint`. `mapData.ts` and `layers.ts` render the active cut line in `draft` (highlighting the last point from 2 points onward) and live preview pieces in `preview`.
+- **Keyboard & views:** `CutPanel` (single cut) and `SplitPanel` (pending line and collapsible `Edit points` tables per committed line) share `CutLinePointsTable` (`CommitInput` cells, WGS84 read-only, Add after / Remove buttons) and `CutPointAddForm` (East/North + Add point). Pressing `Enter` outside inputs/buttons/controls finishes an active cut line with at least 2 points; `Escape` clears `pendingLine` first in a split plan before cancelling the plan.
+- **Proof scenarios:** `pointer`, `split-plan`, `no-drag-keyboard` and `demo-workflow` exercise bent polyline cuts, live previews, keyboard-only entry and area conservation with zero drags and zero axe violations.
+
+### Consequences
+
+- Every single cut and split-plan line can be placed with single clicks or typed, bent and edited completely by keyboard.
+- Finishing a straight two-point cut on the map now requires clicking the last point again, pressing `Enter`, or pressing `Finish line`, matching polygon closing and enabling arbitrary bends.
 
 ## Rejected agent changes
 

@@ -240,7 +240,11 @@ export type Effect =
       readonly snapped: 'vertex' | 'edge' | 'none';
       readonly preview: PlanPreview | null;
     }
-  | { readonly kind: 'cut-point-moved'; readonly index: number; readonly preview: PlanPreview | null }
+  | {
+      readonly kind: 'cut-point-moved';
+      readonly index: number;
+      readonly preview: PlanPreview | null;
+    }
   | {
       readonly kind: 'cut-point-inserted';
       readonly index: number;

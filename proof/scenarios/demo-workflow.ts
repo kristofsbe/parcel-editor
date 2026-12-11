@@ -191,11 +191,16 @@ export default async function demoWorkflow(ctx: ScenarioContext): Promise<Assert
     ),
   );
 
-  // Split with one typed line through the middle.
+  // Split with one typed bent line through the middle (e.g. along a ditch).
   const cutX = x0 + Math.round((x1 - x0) * (0.35 + random() * 0.3));
+  const midY = Math.round((y0 + y1) / 2);
   await page.getByRole('button', { name: 'Start split plan' }).click();
   await waitForStatus(page, 'Split plan for Parcel 1. Add cut lines.');
-  await addPlanLine(page, 1, samplePoint(cutX, y0 - 10), samplePoint(cutX, y1 + 10));
+  await addPlanLine(page, 1, [
+    samplePoint(cutX, y0 - 10),
+    samplePoint(cutX + 8, midY),
+    samplePoint(cutX, y1 + 10),
+  ]);
   await page.getByRole('button', { name: 'Apply split plan' }).click();
   const split = await waitForStatus(page, /^Parcel 1 split into 2 pieces: /);
   const editedValue = await settledDraftJson(page, (json) => json.includes('Parcel 1.2'));
