@@ -4,7 +4,14 @@
  * independently of src/ (plain BigInt cross products).
  */
 import fc from 'fast-check';
-import { validate, type GridLine, type GridPoint, type ValidPolygon } from '../../src/index.ts';
+import {
+  locatePoint,
+  validate,
+  type CutLine,
+  type GridLine,
+  type GridPoint,
+  type ValidPolygon,
+} from '../../src/index.ts';
 
 export const ORIGIN: GridPoint = [650_000_000, 670_000_000];
 
@@ -176,6 +183,84 @@ export const centrePoint = (p: ValidPolygon): fc.Arbitrary<GridPoint> => {
 /** Line through a point near the centre of a convex polygon, in a random direction. */
 export const lineThroughCentre = (p: ValidPolygon): fc.Arbitrary<GridLine> =>
   fc.tuple(centrePoint(p), direction()).map(([c, d]) => lineThrough(p, c, d));
+
+// ---------------------------------------------------------------------------
+// Polyline cut lines
+
+/** A point outside the bounding box, beyond `from` in direction `dir`. */
+function beyondBox(p: ValidPolygon, from: GridPoint, dir: readonly [number, number]): GridPoint {
+  return lineThrough(p, from, dir)[1];
+}
+
+/**
+ * A polyline whose 1-6 bend points lie inside the polygon (rejection-sampled
+ * from the bounding box) and whose ends lie outside the bounding box. In a
+ * convex polygon such a line is a valid cut whenever it is simple.
+ */
+export const polylineThrough = (p: ValidPolygon, maxBends = 6): fc.Arbitrary<CutLine> => {
+  const ring = p.ring.slice(0, -1);
+  const inside = pointInBox(p).filter((q) => locatePoint(q, ring) === 'inside');
+  return fc
+    .tuple(fc.array(inside, { minLength: 1, maxLength: maxBends }), direction(), direction())
+    .map(([bends, d0, d1]) => {
+      const first = bends[0] as GridPoint;
+      const last = bends[bends.length - 1] as GridPoint;
+      return [beyondBox(p, first, d0), ...bends, beyondBox(p, last, d1)];
+    });
+};
+
+/** A polyline of 2-8 points anywhere in the bounding box grown by half its size. */
+export const polylineAnywhere = (p: ValidPolygon): fc.Arbitrary<CutLine> => {
+  const b = bbox(p);
+  const gx = Math.ceil((b.maxX - b.minX) / 2) + 1;
+  const gy = Math.ceil((b.maxY - b.minY) / 2) + 1;
+  const pt = fc.tuple(
+    fc.integer({ min: b.minX - gx, max: b.maxX + gx }),
+    fc.integer({ min: b.minY - gy, max: b.maxY + gy }),
+  );
+  return fc.array(pt, { minLength: 2, maxLength: 8 });
+};
+
+/** Random polylines: through the inside, or anywhere. */
+export const polylineAcross = (p: ValidPolygon): fc.Arbitrary<CutLine> =>
+  fc.oneof(polylineThrough(p), polylineAnywhere(p), lineAcross(p));
+
+/**
+ * A polyline that is never simple: two of its segments pass through a common
+ * point m (a crossing), or a point lies on an earlier segment (a touch), or the
+ * line folds back along itself. Extra points before and after.
+ */
+export const selfCrossingPolyline = (p: ValidPolygon): fc.Arbitrary<CutLine> => {
+  const d = direction();
+  const k = fc.integer({ min: 1, max: 200 });
+  return fc
+    .record({
+      m: pointInBox(p),
+      u: d,
+      v: d,
+      s: k,
+      t: k,
+      r: k,
+      q: k,
+      kind: fc.constantFrom('cross', 'touch', 'fold'),
+      before: fc.array(pointInBox(p), { maxLength: 2 }),
+      after: fc.array(pointInBox(p), { maxLength: 2 }),
+    })
+    .filter(({ u, v }) => u[0] * v[1] - u[1] * v[0] !== 0)
+    .map(({ m, u, v, s, t, r, q, kind, before, after }) => {
+      const at = (w: readonly [number, number], f: number): GridPoint => [
+        m[0] + f * w[0],
+        m[1] + f * w[1],
+      ];
+      const core: GridPoint[] =
+        kind === 'cross'
+          ? [at(u, -s), at(u, t), at(v, r), at(v, -q)]
+          : kind === 'touch'
+            ? [at(u, -s), at(u, t), at(v, r), m]
+            : [at(u, -s), at(u, t), at(u, -Math.min(s, r))];
+      return [...before, ...core, ...after];
+    });
+};
 
 // ---------------------------------------------------------------------------
 // Parcel sets

@@ -12,7 +12,7 @@ Area here is planar area in EPSG:3812 on the millimetre grid, exact to 0.5 mm².
 - `validate()` is the only way to get a `ValidPolygon`. It accepts open or closed rings in either orientation and returns the canonical form: counter-clockwise, starting at the smallest (x, then y) vertex, closed, collinear vertices kept.
 - All predicates are exact. Coordinates reach about 8e8 mm, so cross products can exceed 2^53; orientation uses doubles only when every difference is below 2^26 and BigInt otherwise. Computed points are exact rationals.
 - A computed point (cut meets boundary, two cuts cross) is snapped once, per axis `floor(v + 1/2)` (as JTS `PrecisionModel(1.0)`), and shared by every piece and neighbour that meets there. Every result is validated after snapping; if snapping breaks validity the operation is refused with `cut-snap-invalid`.
-- Errors are values: every function returns `{ ok: true, ... } | { ok: false, reason, detail }` and never throws. Arguments are checked for shape before they are read: a malformed point or line (null, NaN, strings, wrong arity) is `non-integer-coordinate`, a malformed divide target `divide-invalid-target`, a set that is not an array of `{ id, polygon }` `unknown-parcel`; options that are not an object mean the defaults (`grid.json` `inputShape`). Polygons must come from `validate()`.
+- Errors are values: every function returns `{ ok: true, ... } | { ok: false, reason, detail }` and never throws. Arguments are checked for shape before they are read: a malformed point or line (null, NaN, strings, wrong arity) is `non-integer-coordinate` (a cut line with fewer than 2 or more than 64 points is `cut-point-count`), a malformed divide target `divide-invalid-target`, a set that is not an array of `{ id, polygon }` `unknown-parcel`; options that are not an object mean the defaults (`grid.json` `inputShape`). Polygons must come from `validate()`.
 
 The rules, tolerances and reason codes are in [`fixtures/grid.json`](../../fixtures/grid.json) and the fixture schema.
 
@@ -25,10 +25,10 @@ areaMm2(p: ValidPolygon): number                     // area2 / 2
 formatSquareMetres(area2: bigint, decimals = 2): string
 formatHectares(area2: bigint, decimals = 4): string
 
-cut(p: ValidPolygon, line: GridLine, opts?: { minAreaMm2?: number }): CutResult
-splitPlan(p: ValidPolygon, lines: readonly GridLine[], opts?: { minAreaMm2?: number }): SplitPlanResult
-cutInSet(set: readonly SetParcel[], targetId: string, line: GridLine, opts?): CutInSetResult
-splitPlanInSet(set: readonly SetParcel[], targetId: string, lines: readonly GridLine[], opts?): SplitPlanInSetResult
+cut(p: ValidPolygon, line: CutLine, opts?: { minAreaMm2?: number }): CutResult
+splitPlan(p: ValidPolygon, lines: readonly CutLine[], opts?: { minAreaMm2?: number }): SplitPlanResult
+cutInSet(set: readonly SetParcel[], targetId: string, line: CutLine, opts?): CutInSetResult
+splitPlanInSet(set: readonly SetParcel[], targetId: string, lines: readonly CutLine[], opts?): SplitPlanInSetResult
 divideByArea(p: ValidPolygon, target: { mode: 'split-off'; targetMm2: number } | { mode: 'equal-parts'; parts: number }, opts?: { angleDeg?: number; minAreaMm2?: number }): DivideResult
 
 overlaps(set: readonly ValidPolygon[]): Array<readonly [number, number]>   // pairs whose interiors intersect
@@ -45,10 +45,10 @@ toGridJson(p): GridJson            fromGridJson(input: unknown): ParseResult
 
 ### Cuts
 
-- One line, two pieces. Both endpoints must be outside the parcel or on its boundary. Refusals: `cut-endpoint-inside`, `cut-misses-parcel`, `cut-more-than-two-pieces` (the line crosses the interior more than once, e.g. through both arms of an L), `cut-along-edge`, `cut-degenerate-line`, `cut-snap-invalid`, `piece-below-minimum-area` (default 1 m²). When several apply, the first in `grid.json` `checkOrder` is reported; the minimum area is always last.
+- One line, two pieces. A cut line (`CutLine`) is a polyline of 2 to 64 grid points; a two-point `GridLine` is a straight cut. It must not cross or touch itself. Its first and last points must be outside the parcel or on its boundary; the parts outside are trimmed. It must cross the boundary exactly twice and stay strictly inside in between; bend points inside become vertices of both pieces. Refusals: `cut-point-count`, `cut-degenerate-line`, `cut-self-intersects`, `cut-endpoint-inside`, `cut-along-edge`, `cut-misses-parcel`, `cut-more-than-two-pieces` (one straight segment crosses the interior more than once, e.g. through both arms of an L), `cut-reenters-parcel` (the line leaves and comes back, or a bend touches the boundary from inside), `cut-snap-invalid`, `piece-below-minimum-area` (default 1 m²). When several apply, the first in `grid.json` `checkOrder` is reported; the minimum area is always last.
 - A cut through an existing vertex uses that vertex. Other boundary points are snapped and inserted.
 - The pieces tile the parent with its inserted vertices exactly (integer doubled areas add up). The parent's area changes only by snapping, bounded per edge as stated in `grid.json`.
-- A split plan checks each line as a cut of the original parcel (`plan-line-invalid` with `lineIndex` and `lineReason`), refuses lines along the same chord (`plan-duplicate-line`), and returns every face of the arrangement of the boundary and all lines.
+- A split plan checks each line as a cut of the original parcel (`plan-line-invalid` with `lineIndex` and `lineReason`), refuses two lines with the same part inside the parcel (`plan-duplicate-line`), and returns every face of the arrangement of the boundary and all lines. Lines may cross each other more than once, touch and share stretches.
 
 ### Neighbours (topology rule)
 

@@ -19,7 +19,7 @@ import {
   toGrid,
   validate,
   type DivideTarget,
-  type GridLine,
+  type CutLine,
   type GridPoint,
   type InsertedVertex,
   type ValidPolygon,
@@ -84,7 +84,7 @@ export function buildResults(fixturesDir: string, gitSha: string, packageVersion
   const cutResults = cases('cut.json').map((c) => {
     const v = validate(c.input['ring'] as Pt[]);
     if (!v.ok) return failure(c.id, v);
-    const r = cut(v.polygon, c.input['line'] as GridLine, minArea(c.input));
+    const r = cut(v.polygon, c.input['line'] as CutLine, minArea(c.input));
     return r.ok
       ? {
           id: c.id,
@@ -99,7 +99,7 @@ export function buildResults(fixturesDir: string, gitSha: string, packageVersion
   const planResults = cases('split-plan.json').map((c) => {
     const v = validate(c.input['ring'] as Pt[]);
     if (!v.ok) return failure(c.id, v);
-    const r = splitPlan(v.polygon, c.input['lines'] as GridLine[], minArea(c.input));
+    const r = splitPlan(v.polygon, c.input['lines'] as CutLine[], minArea(c.input));
     return r.ok
       ? {
           id: c.id,
@@ -141,11 +141,11 @@ export function buildResults(fixturesDir: string, gitSha: string, packageVersion
       if (!v.ok) return failure(c.id, v);
       set.push({ id: p.id, polygon: v.polygon });
     }
-    const lines = c.input['lines'] as GridLine[];
+    const lines = c.input['lines'] as CutLine[];
     const target = c.input['targetId'] as string;
     const r =
       lines.length === 1
-        ? cutInSet(set, target, lines[0] as GridLine, minArea(c.input))
+        ? cutInSet(set, target, lines[0] as CutLine, minArea(c.input))
         : splitPlanInSet(set, target, lines, minArea(c.input));
     if (!r.ok) return failure(c.id, r);
     return {

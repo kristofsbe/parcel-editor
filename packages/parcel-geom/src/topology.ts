@@ -32,6 +32,7 @@ import {
   isGridPoint,
   minAreaOption,
   samePoint,
+  type CutLine,
   type GridLine,
   type GridPoint,
 } from './grid.ts';
@@ -185,7 +186,7 @@ function inSet(
   const ring = vertices(target.polygon);
   const first = planChords(target.polygon, ring, lines, lineMinAreaMm2);
   if (!first.ok) return first;
-  const lineList = lines as readonly GridLine[];
+  const lineList = lines as readonly CutLine[];
 
   // Phase 3a: conform partially shared edges on every edge that gets a snapped boundary point.
   const others = set
@@ -319,7 +320,7 @@ function inSet(
 export function splitPlanInSet(
   set: readonly SetParcel[],
   targetId: string,
-  lines: readonly GridLine[],
+  lines: readonly CutLine[],
   options: SplitPlanOptions = {},
 ): SplitPlanInSetResult {
   const minAreaMm2 = minAreaOption(options);
@@ -330,7 +331,7 @@ export function splitPlanInSet(
 export function cutInSet(
   set: readonly SetParcel[],
   targetId: string,
-  line: GridLine,
+  line: CutLine,
   options: SplitPlanOptions = {},
 ): CutInSetResult {
   const r = inSet(set, targetId, [line], minAreaOption(options), 0);

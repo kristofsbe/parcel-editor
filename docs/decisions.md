@@ -283,7 +283,7 @@ The editor needs its views on top of the ADR-005 store: the map, the parcel and 
 ### Decision
 
 - `<ParcelEditor>` uses one `useParcelEditorStore`. The map, the tables, the panels, the buttons and the shortcuts all dispatch the same domain commands; no view keeps its own copy of the parcels.
-- Map: MapLibre draws everything from the store through GeoJSON sources (`map/mapData.ts`, `map/layers.ts`): parcels, the selected outline and corners, the drawing in progress, plan or divide lines and preview pieces. Terra Draw only turns clicks into points. Its polygon is dropped after every committed corner, so each click gives one `placeCorner`. A click within the snap distance (10 px by default, converted to mm at the current zoom) of the first corner closes the shape. Two clicks give a cut line: `cut` on the selected parcel, or `addPlanLine` while a split plan is open. Corners and cut ends snap to existing corners and edges. A click in select mode selects the parcel under it. WGS84 is converted only through parcel-geom's `toGrid`/`fromGrid`.
+- Map: MapLibre draws everything from the store through GeoJSON sources (`map/mapData.ts`, `map/layers.ts`): parcels, the selected outline and corners, the drawing in progress, plan or divide lines and preview pieces. Terra Draw only turns clicks into points. Its polygon is dropped after every committed corner, so each click gives one `placeCorner`. A click within the snap distance (10 px by default, converted to mm at the current zoom) of the first corner closes the shape. Two clicks give a cut line: `cut` on the selected parcel, or `addPlanLine` while a split plan is open. (Superseded by ADR-011: cut lines are polylines of 2 to 64 points; the editor still finishes a line after two clicks until the bent-line UI follows.) Corners and cut ends snap to existing corners and edges. A click in select mode selects the parcel under it. WGS84 is converted only through parcel-geom's `toGrid`/`fromGrid`.
 - Keyboard: the map canvas takes focus (arrow keys pan, + and - zoom) and has zoom buttons. Everything else has native labelled controls: radio buttons for the click mode, text fields that apply on Enter or blur and restore on Escape, buttons with visible text extended by screen-reader text so the accessible name starts with the visible label (SC 2.5.3). Coordinates are typed as EPSG:3812 metres with up to 3 decimals and converted to integer mm without floating-point arithmetic.
 - Focus: after a command, focus goes to the element the command asks for, using the effect of the outcome (for example the corner index after `validate()` reorders the ring, or the first piece's name after a split). If the focused element disappears, focus goes to the Parcels heading. Undo and Redo use `aria-disabled`, not `disabled`, so they keep focus when they run out of steps.
 - Shortcuts: Ctrl/Cmd+Z undo, Shift+Ctrl/Cmd+Z redo, Escape cancels a drawing, plan or divide preview. They are listed in the UI and set as `aria-keyshortcuts`. They do nothing while a text field holds unapplied text, so the browser's own text undo still works there.
@@ -429,6 +429,32 @@ Out of scope: importing parcels from government data.
 - The live demo depends on two outside services; when either is down the map falls back to the plain background or the search reports that it did not answer.
 - Outside Flanders there is no aerial photo; the Walloon orthophoto (geoservices.wallonie.be) is parked until its CORS and tile grid are checked.
 - Hosts that set a Content Security Policy must allow their tile host in `img-src` and `connect-src`; the demo sets none.
+
+## ADR-011: Polyline cut lines
+
+Date: 2026-12-11. Status: accepted. Supersedes the two-point cut line of ADR-006 (Map: "Two clicks give a cut line") and spike 1 (`finishOnNthCoordinate: 2`) for the geometry; the editor UI for bent lines follows in a later change. Aligned with parcel-service contract-v0.4.0 (polyline CutLines).
+
+### Context
+
+ADR-010 B: cutting along a ditch or a bent field edge needs more than a straight line. The fixtures are the shared contract with parcel-service (ADR-003), so the rule, the reason codes and their order must be exact.
+
+### Decision
+
+- A cut line (`CutLine`, `readonly GridPoint[]`) is a polyline of 2 to 64 integer grid points (`GRID.cutLineMaxPoints`, `grid.json` `cutLine`). `GridLine` stays the two-point type for edges and divide lines; a `GridLine` is a `CutLine`. `cut`, `splitPlan`, `cutInSet` and `splitPlanInSet` take `CutLine`s.
+- The count is taken as given; consecutive repeated points are then dropped. The line must be simple: no two non-adjacent segments share a point, no two adjacent segments fold back.
+- The first and last points lie outside the parcel or on its boundary. The parts outside are dropped (the ends are trimmed to the boundary). A valid cut crosses the boundary exactly twice and stays strictly inside in between; that chord runs from a boundary point through the bend points to a boundary point. Bend points inside become vertices of both pieces unchanged and are not listed in `inserted`.
+- Topology rule unchanged (Spike 9): each boundary crossing is computed once, snapped once and inserted into every parcel that has it on an edge, neighbours included, in the same command.
+- Reasons, in `checkOrder.cut` order: `non-integer-coordinate`, `cut-point-count` (new: fewer than 2 or more than 64 points), `out-of-extent`, `cut-degenerate-line` (all points equal), `cut-self-intersects` (new), `cut-endpoint-inside` (first or last point: the line does not fully cross), `cut-along-edge` (any segment), `cut-misses-parcel`, `cut-more-than-two-pieces` (one straight segment is inside more than once: crosses too often), `cut-reenters-parcel` (new: every segment inside at most once, but the line is inside in two or more stretches: it leaves and comes back, or a bend touches the boundary from inside), `cut-snap-invalid`, `piece-below-minimum-area`. One reason per refusal. Two-point lines get the same reasons as before.
+- Split plans: each polyline alone must be a valid two-piece cut (`plan-line-invalid` with `lineIndex` and `lineReason`, as before). Lines may cross each other any number of times, touch and share stretches; `arrange()` nodes every point where two chord segments meet (crossings snapped once, touches and overlap ends as they are) and merges shared stretches into one edge. Pieces are the faces; they are validated, disjoint and add up to the parent exactly, as before. `plan-duplicate-line` means two lines with the same chord (ignoring direction and straight-through bend points). Minimum area rule unchanged.
+- Divide by area keeps straight parallel cuts.
+- Fixtures 0.2.0: `cutLine` in `grid.json`, the schema allows lines of 2 or more points (refused inputs with more than 64 points fit), 19 new cases (124 in total), every 0.1.2 case unchanged. The parcel-geom package version is bumped at release.
+- Mutation gate: the critical mutants in `chordOf` (`chords.length > 1`, now per segment, and `lo < hi`) keep their identities.
+
+### Consequences
+
+- parcel-service must apply the same checks in the same order for contract-v0.4.0; a one-point line is now `cut-point-count`, not `non-integer-coordinate`.
+- The arrangement is quadratic in the number of chord segments of a plan (at most 63 per line); plans in the editor stay small.
+- B2 (editor): bend clicks, Finish line (Enter, a click on the last point, the Finish button), cut-line points in the table, live preview, proof scenarios and the video script.
 
 ## Rejected agent changes
 

@@ -14,6 +14,7 @@ import {
   toGrid,
   validate,
   type DivideTarget,
+  type CutLine,
   type GridLine,
   type GridPoint,
 } from '../src/index.ts';
@@ -26,6 +27,7 @@ const num = fc.oneof(
 );
 const point = fc.tuple(num, num) as fc.Arbitrary<GridPoint>;
 const line = fc.tuple(point, point) as fc.Arbitrary<GridLine>;
+const polyline = fc.array(point, { minLength: 2, maxLength: 8 }) as fc.Arbitrary<CutLine>;
 
 // Malformed shapes: what a JSON body or a careless caller can send.
 const junkScalar = fc.oneof(
@@ -51,6 +53,15 @@ const junkLine: fc.Arbitrary<unknown> = fc.oneof(
   fc.tuple(junkPoint, junkPoint, junkPoint),
   fc.tuple(fc.tuple(point, point)),
   line,
+  polyline,
+  fc.array(junkPoint, { minLength: 3, maxLength: 6 }),
+  fc.array(point, { minLength: 63, maxLength: 70 }),
+  // A sparse array: a hole is not a point.
+  point.map((p) => {
+    const a: unknown[] = [p];
+    a[2] = p;
+    return a;
+  }),
 );
 const junkTarget: fc.Arbitrary<unknown> = fc.oneof(
   junkScalar,
@@ -65,12 +76,21 @@ const junkOptions: fc.Arbitrary<unknown> = fc.oneof(
 );
 
 /** Independent shape check: two points of two safe integers. */
-function wellFormedLine(l: unknown): boolean {
-  return (
-    Array.isArray(l) &&
-    l.length === 2 &&
-    l.every((p) => Array.isArray(p) && p.length === 2 && p.every((v) => Number.isSafeInteger(v)))
-  );
+function wellFormedPoints(l: unknown): boolean {
+  if (!Array.isArray(l)) return false;
+  for (let i = 0; i < l.length; i++) {
+    const p: unknown = l[i];
+    if (!Array.isArray(p) || p.length !== 2 || !p.every((v) => Number.isSafeInteger(v)))
+      return false;
+  }
+  return true;
+}
+
+/** The shape reason a cut line must get (grid.json inputShape.lines), or undefined when well formed. */
+function shapeReason(l: unknown): string | undefined {
+  if (!wellFormedPoints(l)) return 'non-integer-coordinate';
+  const n = (l as unknown[]).length;
+  return n < 2 || n > 64 ? 'cut-point-count' : undefined;
 }
 
 describe('never throws', () => {
@@ -99,8 +119,8 @@ describe('never throws', () => {
     fc.assert(
       fc.property(
         anyPolygon(),
-        line,
-        fc.array(line, { maxLength: 3 }),
+        fc.oneof(line, polyline),
+        fc.array(fc.oneof(line, polyline), { maxLength: 3 }),
         num,
         num,
         target,
@@ -135,34 +155,36 @@ describe('never throws', () => {
         fc.oneof(junkScalar, fc.anything()),
         (p, l, ls, pt, t, opts, set) => {
           const one = [{ id: 'a', polygon: p }];
-          const c = cut(p, l as GridLine, opts as never);
-          if (!wellFormedLine(l)) expect(c.ok ? 'ok' : c.reason).toBe('non-integer-coordinate');
-          const s = splitPlan(p, ls as GridLine[], opts as never);
+          const c = cut(p, l as CutLine, opts as never);
+          const lineShape = shapeReason(l);
+          if (lineShape !== undefined) expect(c.ok ? 'ok' : c.reason).toBe(lineShape);
+          const s = splitPlan(p, ls as CutLine[], opts as never);
+          const firstShape = Array.isArray(ls) ? shapeReason(ls[0]) : undefined;
           if (!Array.isArray(ls) || ls.length === 0)
             expect(s.ok ? 'ok' : s.reason).toBe('plan-empty');
-          else if (!wellFormedLine(ls[0])) {
+          else if (firstShape !== undefined) {
             expect(s).toMatchObject({
               ok: false,
               reason: 'plan-line-invalid',
               lineIndex: 0,
-              lineReason: 'non-integer-coordinate',
+              lineReason: firstShape,
             });
           }
-          const ci = cutInSet(one, 'a', l as GridLine, opts as never);
-          if (!wellFormedLine(l)) expect(ci.ok ? 'ok' : ci.reason).toBe('non-integer-coordinate');
-          expect(() => splitPlanInSet(one, 'a', ls as GridLine[], opts as never)).not.toThrow();
-          const bad = cutInSet(set as never, 'a', l as GridLine);
+          const ci = cutInSet(one, 'a', l as CutLine, opts as never);
+          if (lineShape !== undefined) expect(ci.ok ? 'ok' : ci.reason).toBe(lineShape);
+          expect(() => splitPlanInSet(one, 'a', ls as CutLine[], opts as never)).not.toThrow();
+          const bad = cutInSet(set as never, 'a', l as CutLine);
           if (!Array.isArray(set)) expect(bad.ok ? 'ok' : bad.reason).toBe('unknown-parcel');
-          expect(() => splitPlanInSet(set as never, 'a', ls as GridLine[])).not.toThrow();
+          expect(() => splitPlanInSet(set as never, 'a', ls as CutLine[])).not.toThrow();
           const sn = snap(pt as GridPoint, [p], 10);
-          if (!wellFormedLine([pt, pt])) expect(sn.kind).toBe('none');
+          if (!wellFormedPoints([pt, pt])) expect(sn.kind).toBe('none');
           expect(() => snap(pt as GridPoint, set as never, opts as never)).not.toThrow();
           const d = divideByArea(p, t as DivideTarget, opts as never);
           if (typeof t !== 'object' || t === null) {
             expect(d.ok ? 'ok' : d.reason).toBe('divide-invalid-target');
           }
           expect(() => validate([pt, pt, pt] as never)).not.toThrow();
-          if (!wellFormedLine([pt, pt])) {
+          if (!wellFormedPoints([pt, pt])) {
             expect(validate([pt, pt, pt] as never)).toMatchObject({
               ok: false,
               reason: 'non-integer-coordinate',

@@ -48,7 +48,11 @@ export const REASON_TEXT: Readonly<Record<Reason, string>> = {
   'duplicate-vertex': 'the outline would touch itself at a corner',
   'zero-area': 'all corners lie on one line',
   'self-intersection': 'the outline would cross itself',
+  'cut-point-count': 'a cut line needs 2 to 64 points',
   'cut-degenerate-line': 'the cut line has no length',
+  'cut-self-intersects': 'the cut line crosses or touches itself',
+  'cut-reenters-parcel':
+    'the cut line leaves the parcel and comes back, or touches the edge from inside, and would make more than two pieces',
   'cut-endpoint-inside': 'a cut line must start and end outside the parcel or on its edge',
   'cut-along-edge': 'the cut line runs along an edge',
   'cut-misses-parcel': 'the cut line does not cross the parcel',
