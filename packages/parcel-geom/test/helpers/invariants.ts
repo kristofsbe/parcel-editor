@@ -29,7 +29,7 @@ export function expectInsertedUsed(parent: ValidPolygon, pieces: readonly ValidP
 /**
  * The parent area changes only through snapped boundary vertices: per original
  * edge P-Q with k inserted vertices, |delta area2| <= |PQ| * sqrt(2) / 2 for k = 1
- * and <= |PQ| * sqrt(2) + (k - 1) / 2 in general (grid.json, cutAreaBound).
+ * and <= |PQ| * sqrt(2) + (k - 1) / 2 in general (grid.json, splitConservation.vsOriginalParent).
  */
 export function expectAreaBound(original: ValidPolygon, parent: ValidPolygon, inserted: readonly InsertedVertex[]): void {
   const delta = area2(parent) - area2(original);

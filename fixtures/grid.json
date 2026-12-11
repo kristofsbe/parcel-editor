@@ -3,6 +3,12 @@
   "crs": "EPSG:3812",
   "crsName": "ETRS89 / Belgian Lambert 2008",
   "unit": "mm",
+  "metres": {
+    "note": "parcel-service's API uses EPSG:3812 in metres; these fixtures use integer millimetres. 1 mm = 0.001 m.",
+    "mmToMetres": "metres = mm / 1000, written with exactly 3 decimals (e.g. 650058333 mm -> 650058.333 m). Convert as a decimal (BigDecimal.valueOf(mm, 3)), not by floating division.",
+    "metresToMm": "mm = metres * 1000 as a decimal (BigDecimal.movePointRight(3)). A value with more than 3 decimals (other than trailing zeros) is not a grid point and must be refused or snapped explicitly.",
+    "decimals": 3
+  },
   "coordinates": "Every coordinate is an integer number of millimetres: [x (easting), y (northing)].",
   "proj4": "+proj=lcc +lat_0=50.797815 +lon_0=4.35921583333333 +lat_1=49.8333333333333 +lat_2=51.1666666666667 +x_0=649328 +y_0=665262 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs +type=crs",
   "extentMm": {
@@ -23,7 +29,14 @@
     "holes": "not supported (one exterior ring per parcel)"
   },
   "validity": {
-    "checkOrder": ["non-integer-coordinate", "out-of-extent", "too-few-vertices", "duplicate-vertex", "zero-area", "self-intersection"],
+    "checkOrder": [
+      "non-integer-coordinate",
+      "out-of-extent",
+      "too-few-vertices",
+      "duplicate-vertex",
+      "zero-area",
+      "self-intersection"
+    ],
     "tooFewVertices": "fewer than 3 distinct vertices",
     "duplicateVertex": "a vertex visited twice, not consecutively (self-touch at a vertex)",
     "zeroArea": "all vertices collinear",
@@ -35,16 +48,33 @@
     "fields": "area2Mm2 is the doubled area as a decimal string; areaMm2 is area2Mm2 / 2 as a number (a multiple of 0.5)",
     "note": "Planar area in EPSG:3812, not geodesic area."
   },
+  "splitConservation": {
+    "vsParentWithInserted": {
+      "toleranceMm2": 0,
+      "rule": "Exact: the sum of the pieces' area2Mm2 equals area2Mm2 of the parent with every inserted boundary vertex. Crossings of plan lines are interior and do not change the parent."
+    },
+    "vsOriginalParent": {
+      "rule": "The parent changes only where snapped vertices are inserted into its boundary. For each original edge P-Q that receives k snapped vertices S_j (exact points I_j on P-Q, |S_j - I_j| <= sqrt(2)/2 mm), the doubled area changes by at most |PQ| * sqrt(2) / 2 when k = 1, and by at most |PQ| * sqrt(2) + (k - 1) / 2 for any k. The total change is at most the sum over edges.",
+      "perEdgeOneVertexDoubledMm2": "|PQ| * sqrt(2) / 2",
+      "perEdgeKVerticesDoubledMm2": "|PQ| * sqrt(2) + (k - 1) / 2",
+      "exactCheckOneVertex": "2 * deltaArea2^2 <= |PQ|^2 (all integers)",
+      "example": "cut.json/snap-moves-slanted-edge: parent area2 17000100000 becomes 17000150000; |PQ| = 104403.7 mm, bound 73825 (change 50000)"
+    },
+    "divide": "Divide by area uses the same cuts, so both rules hold; each piece is also within divideTolerance of its target."
+  },
   "snapping": {
     "rule": "round-half-up",
     "formula": "per axis: floor(v + 1/2), computed exactly from the rational intersection point",
-    "jts": "Same as JTS PrecisionModel(1.0).makePrecise, which uses Java Math.round.",
-    "appliesTo": "points computed by cuts: cut/boundary intersections and cut/cut crossings. Each exact point is snapped once and shared by every piece and every neighbour that meets there. Intersections that are already vertices are used as is."
+    "ties": "a value exactly halfway rounds toward +infinity: 50000.5 -> 50001, -0.5 -> 0, -1.5 -> -1",
+    "jts": "Same rule as Java Math.round and JTS PrecisionModel(1.0).makePrecise, applied to the exact value. A double intersection point can be off by an ulp near a tie, so compute the intersection exactly (BigInteger rationals) before rounding. Case cut.json/snap-half-rounds-up has an exact tie.",
+    "appliesTo": "points computed by cuts: cut/boundary intersections and cut/cut crossings. Intersections that are existing vertices are used as is."
   },
-  "cutAreaBound": {
-    "rule": "For each original edge P-Q that receives k snapped vertices S_j (exact points I_j on P-Q), the doubled area of the parent changes by at most |PQ| * sqrt(2) / 2 when k = 1, and by at most |PQ| * sqrt(2) + (k - 1) / 2 for any k. |S_j - I_j| <= sqrt(2) / 2.",
-    "exactCheckForOneVertex": "2 * deltaArea2^2 <= |PQ|^2",
-    "piecesTileParent": "The pieces tile the parent with inserted vertices exactly: sum of piece area2Mm2 == parent area2Mm2."
+  "sharedEdgeRule": {
+    "rule": "Each exact point where a cut meets a parcel boundary (or where two cuts cross) is computed once and snapped once with the snapping rule. The same snapped vertex is inserted into every ring whose boundary contains the exact point: both pieces, the parent, and every neighbour that shares the edge, in the same operation.",
+    "partlySharedEdges": "If a neighbour shares only part of the edge, first insert the end points of the shared part into both edges (each is a vertex of the other ring and lies exactly on the edge, so nothing moves). The snapped vertex then goes into identical edges in both rings.",
+    "which": "A neighbour is affected when the exact (unsnapped) point lies strictly inside one of its edges. Points at existing vertices change nothing.",
+    "validation": "After the operation every ring must be valid and no two interiors may intersect; otherwise the whole operation is refused with cut-snap-invalid.",
+    "fixtures": "neighbour-cut.json"
   },
   "minAreaMm2Default": 1000000,
   "divideTolerance": {
@@ -62,6 +92,153 @@
     "fromGrid": "inverse projection, then round degrees to 9 decimals, half up on the binary value (JavaScript toFixed(9); Java new BigDecimal(double).setScale(9, RoundingMode.HALF_UP))",
     "decimals": 9,
     "roundTrip": "toGrid(fromGrid(p)) == p for every integer grid point p inside extentMm",
+    "roundTripFromWgs84": "For any lon/lat inside the extent, toGrid(fromGrid(toGrid(lonLat))) == toGrid(lonLat): once a point is on the grid it stays on the same grid point through any number of WGS84 -> grid -> WGS84 -> grid trips.",
+    "ties": "toGrid: metres * 1000 rounded half toward +infinity (Math.round, same in JavaScript and Java). fromGrid: the binary double rounded to 9 decimals, half up (toFixed(9) / BigDecimal(double).setScale(9, HALF_UP)); Belgian lon/lat are positive, so half up and half toward +infinity agree. A fromGrid value is never near a toGrid tie (it lands within 0.06 mm of the grid point), so small differences between proj4 and proj4j do not change the result.",
     "whyNine": "1e-9 degree is at most 0.11 mm on the ground in Belgium, so rounding adds at most 0.06 mm and the point still rounds back to the same millimetre. With 8 decimals the error reaches 0.56 mm and the round trip fails for some points."
+  },
+  "checkOrder": {
+    "description": "When several checks fail, the first in this order is reported.",
+    "validate": [
+      "non-integer-coordinate",
+      "out-of-extent",
+      "too-few-vertices",
+      "duplicate-vertex",
+      "zero-area",
+      "self-intersection"
+    ],
+    "cut": [
+      "non-integer-coordinate",
+      "out-of-extent",
+      "cut-degenerate-line",
+      "cut-endpoint-inside",
+      "cut-along-edge",
+      "cut-misses-parcel",
+      "cut-more-than-two-pieces",
+      "cut-snap-invalid",
+      "piece-below-minimum-area"
+    ],
+    "splitPlan": [
+      "plan-empty",
+      "plan-line-invalid",
+      "plan-duplicate-line",
+      "cut-snap-invalid",
+      "piece-below-minimum-area"
+    ],
+    "set": [
+      "duplicate-parcel-id",
+      "unknown-parcel",
+      "set-overlap",
+      "then the cut or split plan order"
+    ]
+  },
+  "reasonCodes": {
+    "non-integer-coordinate": {
+      "usedBy": "validate, cut",
+      "meaning": "A coordinate is not a safe integer number of millimetres (or a point is not two numbers)."
+    },
+    "out-of-extent": {
+      "usedBy": "validate, cut",
+      "meaning": "A point lies outside extentMm."
+    },
+    "too-few-vertices": {
+      "usedBy": "validate",
+      "meaning": "Fewer than 3 distinct vertices."
+    },
+    "duplicate-vertex": {
+      "usedBy": "validate",
+      "meaning": "A vertex is visited twice, not consecutively (the ring touches itself at a vertex)."
+    },
+    "zero-area": {
+      "usedBy": "validate",
+      "meaning": "All vertices are collinear."
+    },
+    "self-intersection": {
+      "usedBy": "validate",
+      "meaning": "Two non-adjacent edges cross or touch, or two adjacent edges fold back over each other (spike)."
+    },
+    "cut-degenerate-line": {
+      "usedBy": "cut",
+      "meaning": "The two endpoints of the cut line are the same point."
+    },
+    "cut-endpoint-inside": {
+      "usedBy": "cut",
+      "meaning": "A cut endpoint lies strictly inside the parcel; endpoints must be outside or on the boundary."
+    },
+    "cut-along-edge": {
+      "usedBy": "cut",
+      "meaning": "The cut line overlaps a boundary edge over a positive length."
+    },
+    "cut-misses-parcel": {
+      "usedBy": "cut",
+      "meaning": "The cut line does not pass through the parcel interior."
+    },
+    "cut-more-than-two-pieces": {
+      "usedBy": "cut",
+      "meaning": "The cut line passes through the interior more than once, so it would make three or more pieces."
+    },
+    "cut-snap-invalid": {
+      "usedBy": "cut, split plan, set, divide",
+      "meaning": "After snapping, a piece, the parent or a neighbour would be invalid, or two of them would overlap."
+    },
+    "piece-below-minimum-area": {
+      "usedBy": "cut, split plan, set, divide",
+      "meaning": "A resulting piece is smaller than the minimum area."
+    },
+    "plan-empty": {
+      "usedBy": "split plan",
+      "meaning": "The split plan has no lines."
+    },
+    "plan-line-invalid": {
+      "usedBy": "split plan",
+      "meaning": "One line is not a valid two-piece cut of the original parcel; lineIndex and lineReason name it."
+    },
+    "plan-duplicate-line": {
+      "usedBy": "split plan",
+      "meaning": "Two lines cut along the same chord of the parcel (identical or overlapping collinear lines)."
+    },
+    "unknown-parcel": {
+      "usedBy": "set",
+      "meaning": "The target id is not in the set."
+    },
+    "duplicate-parcel-id": {
+      "usedBy": "set",
+      "meaning": "Two parcels in the set have the same id."
+    },
+    "set-overlap": {
+      "usedBy": "set",
+      "meaning": "The input set already contains two parcels whose interiors intersect."
+    },
+    "divide-invalid-target": {
+      "usedBy": "divide",
+      "meaning": "The target area is not between 0 and the parcel area, or parts is not an integer from 2 to 1000."
+    },
+    "divide-invalid-angle": {
+      "usedBy": "divide",
+      "meaning": "The angle is not a finite number."
+    },
+    "divide-angle-not-possible": {
+      "usedBy": "divide",
+      "meaning": "A cut at this angle would cross the parcel more than once (concave parcel); choose another angle."
+    },
+    "divide-tolerance-not-met": {
+      "usedBy": "divide",
+      "meaning": "No cut at this angle gets within the tolerance of the target."
+    },
+    "geojson-invalid": {
+      "usedBy": "parse",
+      "meaning": "Not a GeoJSON Polygon (or a Feature holding one) with finite [lon, lat] positions and at least 4 positions."
+    },
+    "grid-json-invalid": {
+      "usedBy": "parse",
+      "meaning": "Not a grid-JSON object { crs: \"EPSG:3812\", unit: \"mm\", ring: [[x, y], ...] }."
+    },
+    "not-closed": {
+      "usedBy": "parse",
+      "meaning": "The first and last positions of a GeoJSON ring differ."
+    },
+    "holes-not-supported": {
+      "usedBy": "parse",
+      "meaning": "The polygon has interior rings; parcels have no holes."
+    }
   }
 }

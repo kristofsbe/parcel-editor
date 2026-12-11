@@ -16,6 +16,17 @@ describe('WGS84 round trip', () => {
     );
   });
 
+  it('WGS84 -> grid -> WGS84 -> grid lands on the same grid point', () => {
+    const lonLat = fc.tuple(fc.double({ min: 2.6, max: 6.3, noNaN: true }), fc.double({ min: 49.6, max: 51.4, noNaN: true }));
+    fc.assert(
+      fc.property(lonLat, (ll) => {
+        const p = toGrid(ll);
+        if (p === undefined) throw new Error('not projected');
+        expect(toGrid(fromGrid(p))).toEqual(p);
+      }),
+    );
+  });
+
   it('fromGrid gives at most 9 decimals', () => {
     fc.assert(
       fc.property(extentPoint, (p) => {

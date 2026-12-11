@@ -18,6 +18,8 @@ import { validateJson } from './helpers/jsonSchema.ts';
 
 const fixturesSchema = readJson('schema/fixtures.schema.json') as Record<string, unknown>;
 const resultsSchema = readJson('schema/results.schema.json') as Record<string, unknown>;
+const gridSchema = readJson('schema/grid.schema.json') as Record<string, unknown>;
+const ALL_REASONS = new Set<string>([...VALIDATE_REASONS, ...CUT_REASONS, ...PLAN_REASONS, ...SET_REASONS, ...DIVIDE_REASONS, ...PARSE_REASONS]);
 const defs = fixturesSchema['$defs'] as Record<string, { enum?: string[] }>;
 const SHA = '0123456789abcdef0123456789abcdef01234567';
 
@@ -69,6 +71,28 @@ describe('fixtures contract', () => {
     expect(defs['divideReason']?.enum).toEqual([...DIVIDE_REASONS]);
     expect(defs['setReason']?.enum).toEqual([...SET_REASONS]);
     expect(defs['parseReason']?.enum).toEqual([...PARSE_REASONS]);
+  });
+
+  it('grid.json matches grid.schema.json', () => {
+    expect(validateJson(gridSchema, readJson('grid.json'))).toEqual([]);
+  });
+
+  it('every reason code the code can return is listed once, with the same meaning, in grid.json and both schemas', () => {
+    const grid = readJson('grid.json') as { reasonCodes: Record<string, { meaning: string }> };
+    expect(new Set(Object.keys(grid.reasonCodes))).toEqual(ALL_REASONS);
+    const listed = (defs['reasonCode'] as unknown as { oneOf: { const: string; description: string }[] }).oneOf;
+    expect(new Set(listed.map((r) => r.const))).toEqual(ALL_REASONS);
+    expect(listed.length).toBe(ALL_REASONS.size);
+    for (const r of listed) expect(r.description).toBe(grid.reasonCodes[r.const]?.meaning);
+    const resultsDefs = resultsSchema['$defs'] as Record<string, { enum: string[] }>;
+    expect(new Set(resultsDefs['reasonCode']?.enum)).toEqual(ALL_REASONS);
+  });
+
+  it('check order in grid.json matches the code', () => {
+    const order = (readJson('grid.json') as { checkOrder: Record<string, string[]> }).checkOrder;
+    expect(order['validate']).toEqual([...VALIDATE_REASONS]);
+    expect(order['cut']).toEqual([...CUT_REASONS]);
+    expect(order['splitPlan']).toEqual([...PLAN_REASONS]);
   });
 
   it('the schema checker rejects a broken case', () => {
