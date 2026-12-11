@@ -370,20 +370,25 @@ describe('single cuts', () => {
 });
 
 describe('validate', () => {
-  it('a long staircase ring is validated in reasonable time', () => {
-    const ring: GridPoint[] = [];
-    const steps = 5_000;
-    for (let i = 0; i < steps; i++) {
-      ring.push([X0 + i * 10, Y0 + i * 10]);
-      ring.push([X0 + i * 10 + 10, Y0 + i * 10]);
-    }
-    ring.push([X0 + steps * 10, Y0 + steps * 10]);
-    ring.push([X0, Y0 + steps * 10]);
-    const t = performance.now();
-    const r = validate(ring);
-    expect(r.ok).toBe(true);
-    expect(performance.now() - t).toBeLessThan(10_000);
-  });
+  // A timing check: under mutation testing the code is instrumented and many
+  // times slower, so the Stryker run skips it.
+  it.skipIf(process.env['STRYKER_MUTATOR_WORKER'] !== undefined)(
+    'a long staircase ring is validated in reasonable time',
+    () => {
+      const ring: GridPoint[] = [];
+      const steps = 5_000;
+      for (let i = 0; i < steps; i++) {
+        ring.push([X0 + i * 10, Y0 + i * 10]);
+        ring.push([X0 + i * 10 + 10, Y0 + i * 10]);
+      }
+      ring.push([X0 + steps * 10, Y0 + steps * 10]);
+      ring.push([X0, Y0 + steps * 10]);
+      const t = performance.now();
+      const r = validate(ring);
+      expect(r.ok).toBe(true);
+      expect(performance.now() - t).toBeLessThan(10_000);
+    },
+  );
 
   it('a spike that only appears after consecutive duplicates are removed is refused', () => {
     const r = validate([

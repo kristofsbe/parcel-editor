@@ -309,6 +309,41 @@ The editor needs its views on top of the ADR-005 store: the map, the parcel and 
 - Non-Vite hosts would need another way to load the MapLibre worker; parked until one exists.
 - Never claim full WCAG conformance: the checks are automatic (axe) and simulated (Guidepup). A manual pass with NVDA and VoiceOver is still to do.
 
+## ADR-007: Mutation testing and long property runs, per release
+
+Date: 2026-12-11. Status: accepted.
+
+### Context
+
+Mutation testing and 10,000-run property suites are too slow for pull requests. The plan put them in a nightly run; for a demo repo they run once per release instead (Kristof, 2026-12-11), still with a mutation gate made of named critical mutants and a floor that is raised by hand, not an automatic ratchet.
+
+### Decision
+
+- `.github/workflows/heavy.yml` is a reusable workflow with no schedule. `release.yml` calls it after its `gate` job (tag on `main`, green CI) and before `build`; the build downloads its reports into the release proof pack (`reports/mutation/`, `reports/property-long/`). It also runs on `workflow_dispatch` and on pull requests that change the workflow, the Stryker config, `packages/parcel-geom/mutation/` or the checker script. Jobs: `heavy-mutation` (timeout 150 min) and `heavy-property-long`; the prefix keeps their check names apart from the required CI checks, which the release gate looks up by name. Every proof scenario and the browser tests already run in CI and in the release build, so they are not repeated here. `contents: read`, actions pinned by SHA, no persisted credentials. Each job writes its numbers and seeds to the job summary.
+- StrykerJS 10.1.1 (`@stryker-mutator/core` and `@stryker-mutator/vitest-runner`, exact devDependencies of parcel-geom). Config: `packages/parcel-geom/stryker.config.mjs`. `vp run mutation` runs it with `FC_RUNS=100`, then `scripts/check-critical-mutants.ts`. JSON and HTML reports go to `packages/parcel-geom/reports/mutation/` (gitignored, uploaded as an artifact).
+- Wiring Stryker to the Vitest inside Vite+:
+  - parcel-geom pins `vitest` 5.1.2 (the version Vite+ bundles) and aliases `vite` to `npm:@voidzero-dev/vite-plus-core@8.4.2000`, as the Vite+ docs advise. pnpm then resolves one Vitest copy for both the runner and `vite-plus/test`. Without the alias the runner got a second copy built against plain Vite.
+  - Stryker looks for `@stryker-mutator/*` plugins next to its own package, which pnpm hides, so the config loads the runner through `import.meta.resolve`.
+  - `checkers: []`: the TypeScript checker needs the TS JS API, which TypeScript 7 lacks. Stryker's sandbox tsconfig rewrite uses the same API, so `tsconfigFile` points at a file that does not exist and the rewrite is skipped.
+  - The sandbox is `.stryker-tmp/` at the repo root, two levels deep like the package, so the tests' relative path to `fixtures/` still holds.
+  - `coverageAnalysis: perTest`, `ignoreStatic: true`, `incremental: false`, `concurrency: 4` (ubuntu-latest has 4 vCPUs; `STRYKER_CONCURRENCY` overrides it). Many test files build fixtures at module load, so 80% of mutants also counted as static, and Stryker estimated hours to rerun every test file for each. With `ignoreStatic` they run only the tests that cover them; 1 mutant was reported as ignored.
+  - The staircase timing test in `test/adversarial.test.ts` is skipped under Stryker (`STRYKER_MUTATOR_WORKER` set): the instrumented code took 17 s against its 10 s limit.
+- Scope: `predicates`, `area`, `validate`, `overlaps`, `arrangement`, `cut`, `splitPlan`, `topology` and `snap`. A run over every module took 29 min on mini-m4 with 4 workers (2,710 mutants, score 77.68%), likely over 40 min on a hosted runner. `divide`, `geojson`, `crs` and `grid` are left out.
+- Critical mutants live in `packages/parcel-geom/mutation/thresholds.json` (a `thresholds*.json` file, so gate-guard covers it). Each entry names a mutant by file, enclosing top-level function, Stryker mutator name, original source text and replacement, never by Stryker id or line. The checker fails when a matched mutant was not killed (`Killed` and `Timeout` count as killed), when an entry matches no mutant (so the list cannot rot), or when the score is below the floor. 30 entries cover the orientation sign and cross products, closed-segment and touching checks, proper crossings, the snap rule `floor(v + 1/2)`, point location, the shoelace sum and halving, validity (vertex count, self-intersection, bounding-box touch), canonical orientation, the overlap predicate, one cut = two pieces, cuts along a collinear edge, minimum area (cut and set), per-line plan checks, the topology conforming step and neighbour insertion, unique ids and the snap tolerance.
+- Floor: 78%. The run with this scope measured 80.12% (1,876 mutants: 1,480 killed, 23 timed out, 307 survived, 66 without coverage) in 20 min 27 s on mini-m4.
+- `heavy-property-long` runs parcel-geom `test:long` (`FC_RUNS` and `FC_RUNS_HEAVY` 10,000) with the fixed seed, then again with a random seed printed in the job summary. It took 139 s locally and about 8 min on a hosted runner; both logs go into the proof pack.
+- First hosted run (PR #18): score 86.67% against the 78% floor, 30/30 critical mutants killed, 87.7 min for the mutation job. That is why its timeout is 150 min.
+
+### Tests added
+
+Seven critical mutants survived the existing suite. `packages/parcel-geom/test/boundaries.test.ts` kills them: a segment end point touching the other segment (each of the four checks), a vertex touching a vertical or horizontal edge where the bounding boxes only touch (all rotations and both directions), a cut along the extension of an edge from a reflex corner, a piece exactly at the minimum area in `cutInSet`, a repeated parcel id, and a point exactly at the snap tolerance.
+
+### Consequences
+
+- The score and floor are per scope; widening the scope means measuring again and setting a new floor.
+- Changing the code under a critical mutant can make its entry stale; the next release then fails until the entry is updated in a `gate-change` PR.
+- Pending: a report-only Bombadil campaign against the demo app in `heavy.yml`, once `apps/demo` is merged.
+
 ## Rejected agent changes
 
 Agent changes that a gate or review rejected, with the check that caught them.

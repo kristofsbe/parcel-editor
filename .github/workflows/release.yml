@@ -11,10 +11,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
-    name: build
+  # The tagged commit must be on main with green CI before any heavy work.
+  gate:
+    name: gate
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     permissions:
       contents: read
       checks: read
@@ -60,12 +61,42 @@ jobs:
           done
           echo "::error::required checks did not complete in time"
           exit 1
+
+  # Mutation testing and long property runs, once per release.
+  heavy:
+    name: heavy
+    needs: gate
+    permissions:
+      contents: read
+    # actionlint 1.7.12 does not accept the newer `$/` self-repository form yet.
+    uses: ./.github/workflows/heavy.yml # zizmor: ignore[self-repository]
+
+  build:
+    name: build
+    needs: heavy
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
         with:
           node-version-file: .node-version
       - run: vp run proof all --seed 1
       - name: Unit test report
         run: vp test --project 'unit:*' --reporter=default --reporter=json --outputFile.json=reports/unit-tests.json
+      - name: Collect the heavy-check reports for the proof pack
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mutation-report
+          path: reports/mutation
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: property-long-report
+          path: reports/property-long
       - name: Build release assets
         env:
           TAG: ${{ github.ref_name }}
