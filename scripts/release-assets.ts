@@ -12,8 +12,8 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { listFiles, tarFiles } from './lib/tar.ts';
 
@@ -25,6 +25,16 @@ if (tag === undefined || outArg === undefined || !/^v\d+\.\d+\.\d+$/.test(tag)) 
 const version = tag.slice(1);
 const root = resolve(import.meta.dirname, '..');
 const out = resolve(outArg);
+// Start from an empty folder so stale files never reach SHA256SUMS. Never inside or above the repo.
+const inside = (child: string, parent: string): boolean => {
+  const rel = relative(parent, child);
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+};
+if (inside(root, out) || inside(out, root)) {
+  process.stderr.write('release-assets: out-dir must be outside the repository\n');
+  process.exit(2);
+}
+rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
 function run(cmd: string, args: string[], cwd = root): string {

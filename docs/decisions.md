@@ -121,7 +121,7 @@ Inserting the snapped vertex into both parcels is not enough at a T-junction (fi
 
 ### Evidence
 
-- `fixtures/neighbour-cut.json`: 10 cases with hand-computed areas, all pass.
+- `fixtures/neighbour-cut.json`: 11 cases with hand-computed areas, all pass (the 11th, `partly-shared-edge-cut-outside-shared-part`, came from the PR verifier and fixed a real gap in the conforming step).
 - `test/topology.property.test.ts`: jittered conforming grids and brick tilings with slanted, partly shared edges; random cuts and 1-3 line plans; no overlaps, shared edges identical, rule holds, area changes only by snapped vertices on unshared edges. 10,000 runs each in `test:long`.
 - Removing step 3 fails the T-junction fixture and both tiling properties; removing neighbour insertion fails 5 fixtures and all 4 topology properties.
 
@@ -130,6 +130,7 @@ Inserting the snapped vertex into both parcels is not enough at a T-junction (fi
 - Input sets must not overlap (`set-overlap`); gaps already in the input are not detected.
 - `snap()` to an edge rounds the foot point to the grid, so a new neighbour drawn against a slanted edge does not share it exactly. Vertex snapping does.
 - The JTS side of spike 9 belongs to parcel-service.
+- A neighbour that touches the cut edge at a single corner makes some cuts within about 10 mm of that corner fail with `cut-snap-invalid`. This follows the rule as stated; conforming such corners would be a rule change and is parked.
 
 ## ADR-003: Release assets and the shared contract
 
