@@ -387,6 +387,8 @@ Proof scenarios 1 to 3 (pointer, split plan, divide) must show the editor workin
 - Every scenario asserts no console error, page error, failed request or unexpected dialog, and the harness counts drag events (pointer moves with a button held, `dragstart`).
 - Scenarios assert on what a user sees (live-region text, parcel and corner tables) and on the value the editor reported to the app (the demo's unsaved-changes draft in localStorage). Exact areas come from the corner tables (EPSG:3812 metres with 3 decimals, so whole millimetres); conservation and divide tolerances follow `fixtures/grid.json`.
 - `scripts/select-proof.ts` also writes `browser=true` when a selected scenario imports `proof/browser.ts` or `proof/demo.ts`; only then does the CI `proof` job install Chromium (cached like the `browser` job) and build the demo.
+- Scenario 4 (`no-drag-keyboard`) runs Guidepup's virtual screen reader 0.32.1 (already a dependency of the editor, spike 7) inside the page: `proof/screen-reader.ts` serves the package's own self-contained browser build (`lib/esm/index.browser.js`) on the demo origin with `page.route` and imports it as a module, so there is no bundling step. The transcript goes to `screen-reader-transcript.txt` in the scenario's output directory, with a header saying it is simulated from the accessibility tree. The init script also counts mouse, pointer, touch and wheel input (a keyboard-activated click has `detail` 0 and is not counted), so the keyboard-only part can assert none.
+- Scenario 5 (`demo-workflow`) handles dialogs itself: it accepts the leave prompt on a reload with unsaved changes and counts it.
 
 ### Consequences
 
