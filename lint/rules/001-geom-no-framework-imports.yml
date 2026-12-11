@@ -4,8 +4,9 @@ language: TypeScript
 severity: error
 message: >-
   parcel-geom may import only 'proj4' and relative modules, and may not use
-  document, window or globalThis. Move this code to packages/parcel-editor or
-  apps/demo and pass plain data into parcel-geom.
+  DOM or runtime globals (document, window, globalThis, process, require,
+  fetch and similar). Move this code to packages/parcel-editor or apps/demo
+  and pass plain data into parcel-geom.
 note: >-
   Cause: pure geometry imported a UI, map or runtime module, which ties the
   domain to a framework and makes it untestable in isolation.
@@ -13,31 +14,33 @@ files:
   - packages/parcel-geom/src/**
 rule:
   any:
-    # import ... from 'x'; export ... from 'x'
+    # import ... from 'x'; export ... from 'x'; import x = require('x')
     - all:
         - any:
             - kind: import_statement
             - kind: export_statement
+            - kind: import_require_clause
         - has:
             field: source
             kind: string
             not:
               regex: ^['"](\.{1,2}/.*|proj4)['"]$
-    # import('x'), require('x'), import('x').T in type positions
+    # import(x), require(x), import('x').T: the argument must be an allowed
+    # string literal, so template literals and variables are banned too.
     - all:
         - kind: call_expression
         - has:
             field: function
             regex: ^(import|require)$
-        - has:
-            field: arguments
+        - not:
             has:
-              kind: string
-              not:
+              field: arguments
+              has:
+                kind: string
                 regex: ^['"](\.{1,2}/.*|proj4)['"]$
-    # DOM globals
+    # DOM and runtime globals
     - kind: identifier
-      regex: ^(document|window|globalThis)$
+      regex: ^(document|window|globalThis|self|process|require|Buffer|fetch|navigator|localStorage|sessionStorage|XMLHttpRequest)$
 ---
 # A .tsx file would escape the TypeScript-only rules above.
 id: 001-geom-no-tsx

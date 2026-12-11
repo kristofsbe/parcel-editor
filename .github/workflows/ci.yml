@@ -38,12 +38,27 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The scenario selection diffs the PR against its base.
+          fetch-depth: 0
       - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
         with:
           node-version-file: .node-version
-      - run: vp run proof smoke --seed 1
+      # Pull requests run the scenarios their diff needs; pushes run all.
+      - name: Select scenarios
+        id: select
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          GATE_CHANGE: ${{ contains(github.event.pull_request.labels.*.name, 'gate-change') }}
+        run: vp run proof:select --base "$BASE_SHA"
+      - name: Run selected scenarios
+        if: ${{ steps.select.outputs.scenarios != '' }}
+        env:
+          SCENARIOS: ${{ steps.select.outputs.scenarios }}
+        run: |
+          read -ra names <<< "$SCENARIOS"
+          vp run proof "${names[@]}" --seed 1
       - name: Upload proof output
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.select.outputs.scenarios != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: proof-out

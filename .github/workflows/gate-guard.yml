@@ -1,7 +1,8 @@
 name: gate-guard
 
 # Runs the base-branch copy of this file, so a PR cannot weaken its own guard.
-# It never checks out or runs PR code: it only reads the PR file list and labels.
+# It never checks out or runs PR code: it reads the PR file list, the labels and,
+# as data, the root package.json at the base and head commits.
 on: # zizmor: ignore[dangerous-triggers] no checkout, no PR code, read-only token
   pull_request_target:
     types: [opened, synchronize, reopened, labeled, unlabeled]
@@ -25,18 +26,42 @@ jobs:
         with:
           script: |
             const LABEL = 'gate-change';
-            const PREFIXES = [
-              '.github/',
-              'lint/',
-              'proof/scenarios/',
-              'sgconfig.yml',
-            ];
-            const THRESHOLDS = [
+            // gate-paths:begin
+            // Mirrored in scripts/gate-paths.ts; scripts/gate-paths.test.ts
+            // runs both copies on the same cases and requires equal lists.
+            const GATE_PREFIXES = ['.github/', 'lint/', 'proof/', 'scripts/'];
+            const GATE_EXCLUDED = ['proof/out/'];
+            const GATE_PATTERNS = [
+              /^sgconfig\.yml$/,
+              /^\.gitleaks\.toml$/,
+              /^\.gitleaksignore$/,
+              /(^|\/)tsconfig[^/]*\.json$/,
+              /(^|\/)(vite|vitest)\.config\.[^/]+$/,
+              /(^|\/)\.oxlintrc[^/]*$/,
+              /(^|\/)\.oxfmtrc[^/]*$/,
               /(^|\/)stryker\.config\.[^/]+$/,
               /(^|\/)thresholds[^/]*\.json$/,
             ];
-            const isGate = (path) =>
-              PREFIXES.some((p) => path.startsWith(p)) || THRESHOLDS.some((re) => re.test(path));
+            const isGatePath = (path) =>
+              !GATE_EXCLUDED.some((p) => path.startsWith(p)) &&
+              (GATE_PREFIXES.some((p) => path.startsWith(p)) ||
+                GATE_PATTERNS.some((re) => re.test(path)));
+            // The root package.json is not a gate file (dependency bumps stay
+            // label-free), but its "scripts" define `vp run verify` and proof.
+            const packageScriptsChanged = (baseText, headText) => {
+              const scripts = (text) => {
+                if (text === null) return null;
+                try {
+                  return JSON.stringify(JSON.parse(text).scripts ?? {});
+                } catch {
+                  return undefined;
+                }
+              };
+              const before = scripts(baseText);
+              const after = scripts(headText);
+              return before === undefined || after === undefined || before !== after;
+            };
+            // gate-paths:end
 
             const pr = context.payload.pull_request;
             const files = await github.paginate(github.rest.pulls.listFiles, {
@@ -48,7 +73,26 @@ jobs:
             // The API lists at most 3000 files; fail closed if the list is cut short.
             const truncated = files.length < pr.changed_files;
             const paths = files.flatMap((f) => [f.filename, f.previous_filename].filter(Boolean));
-            const gated = [...new Set(paths.filter(isGate))].sort();
+            const gated = [...new Set(paths.filter(isGatePath))].sort();
+            if (paths.includes('package.json')) {
+              // Read both versions as data through the API; nothing from the PR runs.
+              const read = async (ref) => {
+                try {
+                  const { data } = await github.rest.repos.getContent({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    path: 'package.json',
+                    ref,
+                  });
+                  return Buffer.from(data.content, data.encoding).toString('utf8');
+                } catch (error) {
+                  if (error.status === 404) return null;
+                  throw error;
+                }
+              };
+              const [baseText, headText] = await Promise.all([read(pr.base.sha), read(pr.head.sha)]);
+              if (packageScriptsChanged(baseText, headText)) gated.push('package.json (scripts)');
+            }
             const labels = pr.labels.map((l) => l.name);
 
             core.summary.addHeading('gate-guard', 3);

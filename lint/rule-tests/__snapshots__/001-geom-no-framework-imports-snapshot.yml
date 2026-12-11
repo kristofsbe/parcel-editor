@@ -1,11 +1,73 @@
 id: 001-geom-no-framework-imports
 snapshots:
+  const b = Buffer.from(text);:
+    labels:
+    - source: Buffer
+      style: primary
+      start: 10
+      end: 16
   const el = document.getElementById('map');:
     labels:
     - source: document
       style: primary
       start: 11
       end: 19
+  const env = process.env;:
+    labels:
+    - source: process
+      style: primary
+      start: 12
+      end: 19
+  const fs = await import('fs');:
+    labels:
+    - source: import('fs')
+      style: primary
+      start: 17
+      end: 29
+    - source: import
+      style: secondary
+      start: 17
+      end: 23
+  "const fs = await import('node:fs');":
+    labels:
+    - source: import('node:fs')
+      style: primary
+      start: 17
+      end: 34
+    - source: import
+      style: secondary
+      start: 17
+      end: 23
+  const fs = await import(`fs`);:
+    labels:
+    - source: import(`fs`)
+      style: primary
+      start: 17
+      end: 29
+    - source: import
+      style: secondary
+      start: 17
+      end: 23
+  const fs = require('fs');:
+    labels:
+    - source: require('fs')
+      style: primary
+      start: 11
+      end: 24
+    - source: require
+      style: secondary
+      start: 11
+      end: 18
+  "const fs = require('node:fs');":
+    labels:
+    - source: require('node:fs')
+      style: primary
+      start: 11
+      end: 29
+    - source: require
+      style: secondary
+      start: 11
+      end: 18
   const g = globalThis.navigator;:
     labels:
     - source: globalThis
@@ -22,14 +84,22 @@ snapshots:
       style: secondary
       start: 16
       end: 22
-    - source: "'maplibre-gl'"
+  const mod = await import(name);:
+    labels:
+    - source: import(name)
+      style: primary
+      start: 18
+      end: 30
+    - source: import
       style: secondary
-      start: 23
-      end: 36
-    - source: "'maplibre-gl'"
-      style: secondary
-      start: 23
-      end: 36
+      start: 18
+      end: 24
+  const n = navigator.language;:
+    labels:
+    - source: navigator
+      style: primary
+      start: 10
+      end: 19
   const r = require('react');:
     labels:
     - source: require('react')
@@ -40,20 +110,34 @@ snapshots:
       style: secondary
       start: 10
       end: 17
-    - source: "'react'"
-      style: secondary
+  const res = await fetch(url);:
+    labels:
+    - source: fetch
+      style: primary
       start: 18
-      end: 25
-    - source: "'react'"
-      style: secondary
-      start: 18
-      end: 25
+      end: 23
+  const v = localStorage.getItem('k');:
+    labels:
+    - source: localStorage
+      style: primary
+      start: 10
+      end: 22
   const w = window.innerWidth;:
     labels:
     - source: window
       style: primary
       start: 10
       end: 16
+  "export * as fs from 'node:fs';":
+    labels:
+    - source: export * as fs from 'node:fs';
+      style: primary
+      start: 0
+      end: 30
+    - source: "'node:fs'"
+      style: secondary
+      start: 20
+      end: 29
   export * from '@tanstack/react-start';:
     labels:
     - source: export * from '@tanstack/react-start';
@@ -64,6 +148,22 @@ snapshots:
       style: secondary
       start: 14
       end: 37
+  export import fs = require('fs');:
+    labels:
+    - source: require
+      style: primary
+      start: 19
+      end: 26
+  "export { readFile } from 'fs';":
+    labels:
+    - source: export { readFile } from 'fs';
+      style: primary
+      start: 0
+      end: 30
+    - source: "'fs'"
+      style: secondary
+      start: 25
+      end: 29
   "export { useState } from 'react';":
     labels:
     - source: export { useState } from 'react';
@@ -74,6 +174,46 @@ snapshots:
       style: secondary
       start: 25
       end: 32
+  import 'fs';:
+    labels:
+    - source: import 'fs';
+      style: primary
+      start: 0
+      end: 12
+    - source: "'fs'"
+      style: secondary
+      start: 7
+      end: 11
+  "import * as path from 'node:path';":
+    labels:
+    - source: import * as path from 'node:path';
+      style: primary
+      start: 0
+      end: 34
+    - source: "'node:path'"
+      style: secondary
+      start: 22
+      end: 33
+  import fs = require('fs');:
+    labels:
+    - source: fs = require('fs')
+      style: primary
+      start: 7
+      end: 25
+    - source: "'fs'"
+      style: secondary
+      start: 20
+      end: 24
+  import fs from 'fs';:
+    labels:
+    - source: import fs from 'fs';
+      style: primary
+      start: 0
+      end: 20
+    - source: "'fs'"
+      style: secondary
+      start: 15
+      end: 19
   import maplibregl from 'maplibre-gl';:
     labels:
     - source: import maplibregl from 'maplibre-gl';
@@ -134,6 +274,16 @@ snapshots:
       style: secondary
       start: 29
       end: 53
+  "import { readFile } from 'fs/promises';":
+    labels:
+    - source: import { readFile } from 'fs/promises';
+      style: primary
+      start: 0
+      end: 39
+    - source: "'fs/promises'"
+      style: secondary
+      start: 25
+      end: 38
   "import { readFileSync } from 'node:fs';":
     labels:
     - source: import { readFileSync } from 'node:fs';
@@ -164,11 +314,3 @@ snapshots:
       style: secondary
       start: 11
       end: 17
-    - source: "'maplibre-gl'"
-      style: secondary
-      start: 18
-      end: 31
-    - source: "'maplibre-gl'"
-      style: secondary
-      start: 18
-      end: 31
