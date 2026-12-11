@@ -244,6 +244,33 @@ Date: 2026-12-11. Status: accepted.
 - Vitest projects: every package keeps its own `vite.config.ts`. Project names start with `unit:` (Node; `vp run verify` runs `--project 'unit:*'`) or `browser:` (Chromium; `vp run test:browser` and the CI `browser` job). A package's setup files and seeds therefore always apply.
 - `@kristofsbe/parcel-editor` stays `private` until it has a build, so the release script does not pack it yet.
 
+## ADR-005: Editor state, value format and parcel-geom in development
+
+Date: 2026-12-11. Status: accepted.
+
+### Context
+
+The editor needs one store that the map, the parcel table and the panels render from, built on parcel-geom. parcel-geom's `exports` point at `./dist`, which only the release build creates.
+
+### Decision
+
+- Resolution without a build step: parcel-geom's `exports` has a custom condition `@kristofsbe/source` pointing at `./src/index.ts`, listed first. parcel-editor sets TypeScript `customConditions`, Vite `resolve.conditions` in its browser project and `ssr.resolve.conditions` in its Node unit project (Vitest runs Node tests in the SSR environment; `resolve.conditions` alone does not reach them), each followed by Vite's default conditions. `publishConfig.exports` drops the condition from the `pnpm pack` tarball, so consumers only see `./dist`. The scoped name avoids picking up another package's `source` entry. There is no project reference: `tsc -b` checks parcel-geom's source inside the editor project as well.
+- `packages/parcel-editor/src/state/` is pure. Rules `004-editor-state-pure` and `004-editor-state-no-tsx` allow only relative imports and `@kristofsbe/parcel-geom`, and ban DOM and runtime globals, the clock and randomness. Tests in that directory are exempt.
+- `reduce(state, command)` returns `{ state, outcome }`. A refused command returns the same state object and a reason code (parcel-geom's or the editor's). A thrown error becomes `internal-error`; the model-based test fails on it.
+- Every geometry change passes one gate, `settle()`: vertices of a changed parcel that lie exactly on another parcel's edge are inserted there (and the other way round), then the change is refused if a changed parcel overlaps another or is below 1 m². A shared corner moves or is removed in every parcel that has it; an inserted corner goes into every parcel with that edge. Cuts and split plans use `cutInSet` and `splitPlanInSet`.
+- parcel-geom has no set-level divide. The editor runs `divideByArea` on the parcel and applies the resulting lines with `splitPlanInSet`, so neighbours get the same snapped vertices; the pieces keep `divideByArea`'s sweep order.
+- History stores snapshots of the document (the parcels only), at most 200 steps. Ids come from a counter in the state that does not rewind on undo, so an id is never reused for a different parcel.
+- Value format for `value`/`onChange`: a GeoJSON FeatureCollection in WGS84 (RFC 7946), one Feature per parcel with `id` and the properties `name`, `description`, `parentId` and `declaredAreaMm2` (`null` when absent). alert-fanout and parcel-service consume GeoJSON and any GIS tool reads it. The fixture rule `toGrid(fromGrid(p)) == p` makes the value round-trip exactly. Measured areas are not stored; they are always computed from the shape. Grid JSON stays available in parcel-geom.
+- The declared-area warning fires when the measured area differs from the declared area by more than 2 % of the declared area (`DECLARED_AREA_TOLERANCE`). Announcements show whole m² below 1 ha and hectares with 2 decimals from 1 ha. All user-facing text is in `src/state/text.ts`.
+- Tests: Vitest project `unit:parcel-editor` (`packages/parcel-editor/vitest.unit.config.ts`, listed in the root projects), so `vp run verify` runs it. fast-check 4.11.0 is a dev dependency of the editor (already in the lockfile through parcel-geom). `FC_RUNS` defaults to 1,000; `vp run test:long` in the package uses 10,000; `FC_SEED` defaults to 20261211.
+
+### Consequences
+
+- A corner moved onto a neighbour's edge becomes a shared corner, so later moves of it change both parcels.
+- `validate()` keeps rings in canonical order, so corner indices can change after an edit. Effects report the new index of the edited corner.
+- Overlaps are refused; gaps are not detected. The model-based test checks that every edge a split parcel shared with a neighbour stays shared with its pieces.
+- `load` (a new controlled value) replaces the document and clears the history.
+
 ## Rejected agent changes
 
 Agent changes that a gate or review rejected, with the check that caught them.

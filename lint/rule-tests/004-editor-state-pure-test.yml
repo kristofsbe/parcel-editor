@@ -1,0 +1,41 @@
+id: 004-editor-state-pure
+valid:
+  - import { cut, validate } from '@kristofsbe/parcel-geom';
+  - import type { ValidPolygon } from '@kristofsbe/parcel-geom';
+  - import { reduce } from './reduce.ts';
+  - import type { Parcel } from '../state/types.ts';
+  - export { reduce } from './reduce.ts';
+  - export * from './types.ts';
+  - const mod = await import('./lazy.ts');
+  - type Doc = import('./types.ts').EditorDocument;
+  - const seq = state.idSeq + 1;
+  - const p = command.process;
+  - const t = parcel.window;
+invalid:
+  - import { useState } from 'react';
+  - import { createRoot } from 'react-dom/client';
+  - import maplibregl from 'maplibre-gl';
+  - import { TerraDraw } from 'terra-draw';
+  - import { area2 } from '@kristofsbe/parcel-geom/src/area.ts';
+  - import fc from 'fast-check';
+  - import type { FC } from 'react';
+  - import { readFileSync } from 'node:fs';
+  - import 'fs';
+  - import fs = require('fs');
+  - export { useReducer } from 'react';
+  - export * from 'maplibre-gl';
+  - const m = await import('maplibre-gl');
+  - const mod = await import(name);
+  - const r = require('react');
+  - type Map = import('maplibre-gl').Map;
+  - const el = document.getElementById('map');
+  - const w = window.innerWidth;
+  - const env = process.env;
+  - const v = localStorage.getItem('k');
+  - setTimeout(tick, 0);
+  - const id = `p${Math.random()}`;
+  - const t = Date.now();
+  - const t = performance.now();
+  - const id = crypto.randomUUID();
+  - const now = new Date();
+  - const then = new Date(2026, 0, 1);

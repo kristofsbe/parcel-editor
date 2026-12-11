@@ -1,7 +1,9 @@
-import { defineConfig } from 'vite-plus';
+import { defaultClientConditions, defineConfig } from 'vite-plus';
 import { playwright } from 'vite-plus/test/browser-playwright';
 
 export default defineConfig({
+  // Resolve @kristofsbe/parcel-geom to its TypeScript source; see ADR-005.
+  resolve: { conditions: ['@kristofsbe/source', ...defaultClientConditions] },
   // MapLibre 6 resolves its worker relative to its own module; keep it out of pre-bundling.
   optimizeDeps: {
     exclude: ['maplibre-gl'],

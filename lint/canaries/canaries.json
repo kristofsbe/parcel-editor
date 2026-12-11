@@ -127,6 +127,54 @@
         "001-geom-no-framework-imports"
       ],
       "ignoredByGit": true
+    },
+    {
+      "source": "004-state-react.ts",
+      "placeAt": "packages/parcel-editor/src/state/canary.ts",
+      "expect": [
+        "004-editor-state-pure"
+      ]
+    },
+    {
+      "source": "004-state-react.ts",
+      "placeAt": "packages/parcel-editor/src/state/deep/canary.ts",
+      "expect": [
+        "004-editor-state-pure"
+      ]
+    },
+    {
+      "source": "004-state-random.ts",
+      "placeAt": "packages/parcel-editor/src/state/canary.ts",
+      "expect": [
+        "004-editor-state-pure"
+      ]
+    },
+    {
+      "source": "004-state-react.ts",
+      "placeAt": "packages/parcel-editor/src/useParcelEditorStore.ts",
+      "expect": []
+    },
+    {
+      "source": "004-state-react.ts",
+      "placeAt": "packages/parcel-editor/src/state/canary.test.ts",
+      "expect": []
+    },
+    {
+      "source": "004-state-random.ts",
+      "placeAt": "packages/parcel-editor/src/state/test/canary.ts",
+      "expect": []
+    },
+    {
+      "source": "004-state-tsx.tsx",
+      "placeAt": "packages/parcel-editor/src/state/canary.tsx",
+      "expect": [
+        "004-editor-state-no-tsx"
+      ]
+    },
+    {
+      "source": "004-state-tsx.tsx",
+      "placeAt": "packages/parcel-editor/src/canary.tsx",
+      "expect": []
     }
   ]
 }

@@ -19,6 +19,8 @@ export default defineConfig({
     // `browser:` (real Chromium, run by `vp run test:browser` and the CI `browser` job).
     projects: [
       'packages/*',
+      // Node tests of the editor's state module; packages/parcel-editor/vite.config.ts is its browser project.
+      'packages/parcel-editor/vitest.unit.config.ts',
       {
         test: {
           name: 'unit:repo',

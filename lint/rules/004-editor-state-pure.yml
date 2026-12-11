@@ -1,0 +1,68 @@
+# The editor's state module is pure: plain data in, plain data out.
+id: 004-editor-state-pure
+language: TypeScript
+severity: error
+message: >-
+  packages/parcel-editor/src/state may import only relative modules and
+  '@kristofsbe/parcel-geom', and may not use DOM, runtime, clock or random
+  globals. Keep React, MapLibre and browser code in the view layer and pass
+  plain data into the reducer.
+note: >-
+  Cause: the reducer imported a UI, map or runtime module or read the clock
+  or randomness, so it is no longer a pure function of state and command and
+  the model-based tests no longer replay.
+files:
+  - packages/parcel-editor/src/state/**
+ignores:
+  - packages/parcel-editor/src/state/**/*.test.ts
+  - packages/parcel-editor/src/state/test/**
+rule:
+  any:
+    # import ... from 'x'; export ... from 'x'; import x = require('x')
+    - all:
+        - any:
+            - kind: import_statement
+            - kind: export_statement
+            - kind: import_require_clause
+        - has:
+            field: source
+            kind: string
+            not:
+              regex: ^['"](\.{1,2}/.*|@kristofsbe/parcel-geom)['"]$
+    # import(x), require(x), import('x').T: only allowed string literals.
+    - all:
+        - kind: call_expression
+        - has:
+            field: function
+            regex: ^(import|require)$
+        - not:
+            has:
+              field: arguments
+              has:
+                kind: string
+                regex: ^['"](\.{1,2}/.*|@kristofsbe/parcel-geom)['"]$
+    # DOM and runtime globals
+    - kind: identifier
+      regex: ^(document|window|globalThis|self|process|require|Buffer|fetch|navigator|localStorage|sessionStorage|XMLHttpRequest|requestAnimationFrame|setTimeout|setInterval)$
+    # Clock and randomness: ids and history must replay from the state alone.
+    - pattern: Math.random
+    - pattern: Date.now
+    - pattern: performance.now
+    - pattern: crypto.getRandomValues
+    - pattern: crypto.randomUUID
+    - pattern: new Date($$$)
+---
+# A .tsx file would escape the TypeScript-only rule above.
+id: 004-editor-state-no-tsx
+language: Tsx
+severity: error
+message: >-
+  The editor state has no JSX: rename this file to .ts or move the component
+  out of packages/parcel-editor/src/state.
+note: >-
+  Cause: a .tsx file in the state module is parsed as TSX, so the
+  TypeScript-only purity rule would not check it.
+files:
+  - packages/parcel-editor/src/state/**
+rule:
+  kind: program
