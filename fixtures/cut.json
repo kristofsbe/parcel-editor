@@ -443,6 +443,33 @@
       }
     },
     {
+      "id": "snap-near-tie-rounds-down",
+      "description": "The line meets x = 650000000 at y = 670000000 + 50000000 / 100000001, just below a .5 tie (by 1 / 200000002). Exactly, it rounds down to 670000000. In doubles the value is exactly 670000000.5 and Math.round gives 670000001, so compute the point exactly. The other end, y = 670000000 + 49900000 / 100000001, also rounds down.",
+      "input": {
+        "ring": [
+          [649900000, 669950000],
+          [650000000, 669950000],
+          [650000000, 670050000],
+          [649900000, 670050000],
+          [649900000, 669950000]
+        ],
+        "line": [
+          [600000000, 670000000],
+          [700000001, 670000001]
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "pieceCount": 2,
+        "pieceAreas2Mm2": ["10000000000", "10000000000"],
+        "parentArea2Mm2": "20000000000",
+        "inserted": [
+          [649900000, 670000000],
+          [650000000, 670000000]
+        ]
+      }
+    },
+    {
       "id": "snap-moves-slanted-edge",
       "description": "Vertical cut meets a slanted edge at y = 85000.5; the snapped vertex (50000, 85001) moves the boundary, adding 25,000 mm² to the parent.",
       "input": {

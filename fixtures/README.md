@@ -13,7 +13,7 @@ Shared test cases for parcel geometry. `packages/parcel-geom` is tested against 
 | File                 | Cases | What                                                                                |
 | -------------------- | ----- | ----------------------------------------------------------------------------------- |
 | `validate.json`      | 31    | Valid and invalid rings, canonical form, exactness on long edges                    |
-| `cut.json`           | 24    | Single cuts: convex, concave, through vertices, along edges, snapping, minimum area |
+| `cut.json`           | 25    | Single cuts: convex, concave, through vertices, along edges, snapping, minimum area |
 | `split-plan.json`    | 14    | Several lines at once: crossings, concurrent lines, parallel lines, refusals        |
 | `divide.json`        | 10    | Split off an area, equal parts, concave angle refusal                               |
 | `neighbour-cut.json` | 11    | Cuts next to neighbours: shared and partly shared edges, T-junctions                |
@@ -24,7 +24,7 @@ Each case has a stable kebab-case `id`, a `description`, an `input` in grid mill
 Conventions:
 
 - Areas are doubled areas in mm², written as decimal strings (`area2Mm2`), so they stay exact. `pieceAreas2Mm2` lists are sorted ascending.
-- `inserted` lists the grid points a cut adds as vertices, sorted by x, then y.
+- `inserted` lists the grid points a cut adds as vertices, sorted by x, then y: points where a line meets an edge (snapped) and crossings of plan lines. Vertices copied from a neighbour to conform a partly shared edge are not listed; they lie exactly on the edge and do not change any area.
 - `validate.json` cases carry `jtsValid`: what JTS `IsValidOp` says for the same ring. It differs from `ok` only where a parcel rule is stricter (out of extent, non-integer coordinates, empty ring).
 - `roundtrip.json` WGS84 values were produced with proj4 2.23.0 and the proj4 string in `grid.json`; the projection origin case is exact by definition.
 - All shapes are synthetic. They sit near x 650 km, y 670 km in EPSG:3812 only to use realistic coordinate sizes.

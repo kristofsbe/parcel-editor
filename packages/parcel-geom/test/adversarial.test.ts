@@ -482,6 +482,33 @@ describe('neighbours', () => {
   });
 });
 
+describe('neighbour touching the cut edge at one corner', () => {
+  const P = (x: number, y: number): GridPoint => [X0 + x, Y0 + y];
+  const a = poly([P(0, 0), P(100_000, 0), P(130_000, 100_000), P(0, 100_000)]);
+  // d touches a's slanted edge only at its corner (115000, 50000), which lies exactly on it.
+  const d = poly([P(115_000, 50_000), P(160_000, 40_000), P(170_000, 60_000)]);
+
+  it('cuts next to the corner are applied without overlap or refused, never overlapping', () => {
+    // The snapped vertex can bend a's edge over d's corner; that is refused
+    // (cut-snap-invalid), as grid.json sharedEdgeRule.validation states.
+    for (let y = 49_990; y < 50_010; y++) {
+      const r = cutInSet(
+        [
+          { id: 'a', polygon: a },
+          { id: 'd', polygon: d },
+        ],
+        'a',
+        [P(-10, y), P(150_000, y)],
+      );
+      if (!r.ok) {
+        expect(r.reason).toBe('cut-snap-invalid');
+        continue;
+      }
+      expect(overlaps([...r.pieces, ...r.neighbours.map((n) => n.polygon)])).toEqual([]);
+    }
+  });
+});
+
 describe('divide by area', () => {
   it('a parcel in an extent corner divides like the same parcel near the centre', () => {
     // Before the fix the cut lines ran past the extent and every probe was refused.
