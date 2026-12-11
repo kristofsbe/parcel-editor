@@ -27,7 +27,8 @@ export function toGrid(lonLat: LonLat): GridPoint | undefined {
   const [lon, lat] = lonLat;
   if (!Number.isFinite(lon) || !Number.isFinite(lat)) return undefined;
   const [x, y] = projection().forward([lon, lat]);
-  if (x === undefined || y === undefined || !Number.isFinite(x) || !Number.isFinite(y)) return undefined;
+  if (x === undefined || y === undefined || !Number.isFinite(x) || !Number.isFinite(y))
+    return undefined;
   const p: GridPoint = [Math.round(x * 1000), Math.round(y * 1000)];
   return Number.isSafeInteger(p[0]) && Number.isSafeInteger(p[1]) ? p : undefined;
 }

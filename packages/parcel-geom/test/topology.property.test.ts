@@ -15,7 +15,12 @@ import {
   type ValidPolygon,
 } from '../src/index.ts';
 import { locate, qPoint } from '../src/predicates.ts';
-import { brickTiling, jitteredGrid, lineThroughCentre, type Tiling } from './helpers/arbitraries.ts';
+import {
+  brickTiling,
+  jitteredGrid,
+  lineThroughCentre,
+  type Tiling,
+} from './helpers/arbitraries.ts';
 import { FC_RUNS } from './helpers/fc.ts';
 import { expectTiles } from './helpers/invariants.ts';
 
@@ -26,7 +31,11 @@ const scenario = (tiling: fc.Arbitrary<Tiling>, maxLines: number) =>
   tiling.chain((t) =>
     fc.integer({ min: 0, max: t.parcels.length - 1 }).chain((i) => {
       const target = (t.parcels[i] as SetParcel).polygon;
-      return fc.tuple(fc.constant(t), fc.constant(i), fc.array(lineThroughCentre(target), { minLength: 1, maxLength: maxLines }));
+      return fc.tuple(
+        fc.constant(t),
+        fc.constant(i),
+        fc.array(lineThroughCentre(target), { minLength: 1, maxLength: maxLines }),
+      );
     }),
   );
 
@@ -43,7 +52,10 @@ function expectRule(all: readonly ValidPolygon[], inserted: readonly InsertedVer
 
 function check(t: Tiling, index: number, lines: readonly GridLine[], conforming: boolean): boolean {
   const target = t.parcels[index] as SetParcel;
-  const r = lines.length === 1 ? cutInSet(t.parcels, target.id, lines[0] as GridLine, noMinimum) : splitPlanInSet(t.parcels, target.id, lines, noMinimum);
+  const r =
+    lines.length === 1
+      ? cutInSet(t.parcels, target.id, lines[0] as GridLine, noMinimum)
+      : splitPlanInSet(t.parcels, target.id, lines, noMinimum);
   if (!r.ok) {
     expect(['cut-snap-invalid', 'plan-line-invalid', 'plan-duplicate-line']).toContain(r.reason);
     return false;
@@ -55,11 +67,14 @@ function check(t: Tiling, index: number, lines: readonly GridLine[], conforming:
   expectTiles(r.parent, r.pieces);
   // Unchanged neighbours are returned as is.
   for (const p of r.neighbours) {
-    if (!r.changed.includes(p.id)) expect(p.polygon).toBe(t.parcels.find((q) => q.id === p.id)?.polygon);
+    if (!r.changed.includes(p.id))
+      expect(p.polygon).toBe(t.parcels.find((q) => q.id === p.id)?.polygon);
   }
   // No gaps either: area only moves between parcels along shared edges, so the
   // total changes exactly by the snapped vertices on edges no neighbour shares.
-  const others = t.parcels.filter((p) => p.id !== target.id).map((p) => p.polygon.ring.slice(0, -1));
+  const others = t.parcels
+    .filter((p) => p.id !== target.id)
+    .map((p) => p.polygon.ring.slice(0, -1));
   const parentRing = r.parent.ring.slice(0, -1);
   const done = new Set<string>();
   let expected = 0n;
@@ -90,21 +105,35 @@ function check(t: Tiling, index: number, lines: readonly GridLine[], conforming:
 describe('cuts inside a set (topology rule)', () => {
   it('conforming grid of fields, random cut of one field: no overlaps, shared edges equal, rule holds', () => {
     let ok = 0;
-    fc.assert(fc.property(scenario(jitteredGrid(), 1), ([t, i, lines]) => void (check(t, i, lines, true) && ok++)));
+    fc.assert(
+      fc.property(
+        scenario(jitteredGrid(), 1),
+        ([t, i, lines]) => void (check(t, i, lines, true) && ok++),
+      ),
+    );
     expect(ok).toBeGreaterThan(FC_RUNS * 0.95);
   });
 
   it('conforming grid of fields, random split plan of one field', () => {
-    fc.assert(fc.property(scenario(jitteredGrid(), 3), ([t, i, lines]) => void check(t, i, lines, true)));
+    fc.assert(
+      fc.property(scenario(jitteredGrid(), 3), ([t, i, lines]) => void check(t, i, lines, true)),
+    );
   });
 
   it('brick tiling with slanted, partly shared edges (T-junctions): no overlaps, rule holds', () => {
     let ok = 0;
-    fc.assert(fc.property(scenario(brickTiling(), 1), ([t, i, lines]) => void (check(t, i, lines, false) && ok++)));
+    fc.assert(
+      fc.property(
+        scenario(brickTiling(), 1),
+        ([t, i, lines]) => void (check(t, i, lines, false) && ok++),
+      ),
+    );
     expect(ok).toBeGreaterThan(FC_RUNS * 0.95);
   });
 
   it('brick tiling, random split plan of one field', () => {
-    fc.assert(fc.property(scenario(brickTiling(), 3), ([t, i, lines]) => void check(t, i, lines, false)));
+    fc.assert(
+      fc.property(scenario(brickTiling(), 3), ([t, i, lines]) => void check(t, i, lines, false)),
+    );
   });
 });

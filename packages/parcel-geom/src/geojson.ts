@@ -18,7 +18,13 @@ export interface GridJson {
   readonly ring: readonly GridPoint[];
 }
 
-export const PARSE_REASONS = ['geojson-invalid', 'grid-json-invalid', 'not-closed', 'holes-not-supported', ...VALIDATE_REASONS] as const;
+export const PARSE_REASONS = [
+  'geojson-invalid',
+  'grid-json-invalid',
+  'not-closed',
+  'holes-not-supported',
+  ...VALIDATE_REASONS,
+] as const;
 export type ParseReason = (typeof PARSE_REASONS)[number];
 
 export type ParseResult =
@@ -38,25 +44,48 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 export function fromGeoJson(input: unknown): ParseResult {
   const geometry = isRecord(input) && input['type'] === 'Feature' ? input['geometry'] : input;
   if (!isRecord(geometry) || geometry['type'] !== 'Polygon') {
-    return { ok: false, reason: 'geojson-invalid', detail: 'expected a Polygon geometry or a Feature with one' };
+    return {
+      ok: false,
+      reason: 'geojson-invalid',
+      detail: 'expected a Polygon geometry or a Feature with one',
+    };
   }
   const rings = geometry['coordinates'];
   if (!Array.isArray(rings) || rings.length === 0) {
-    return { ok: false, reason: 'geojson-invalid', detail: 'coordinates must hold at least one ring' };
+    return {
+      ok: false,
+      reason: 'geojson-invalid',
+      detail: 'coordinates must hold at least one ring',
+    };
   }
-  if (rings.length > 1) return { ok: false, reason: 'holes-not-supported', detail: 'parcels have no holes' };
+  if (rings.length > 1)
+    return { ok: false, reason: 'holes-not-supported', detail: 'parcels have no holes' };
   const ring: unknown = rings[0];
   if (!Array.isArray(ring) || ring.length < 4) {
-    return { ok: false, reason: 'geojson-invalid', detail: 'a linear ring needs at least 4 positions' };
+    return {
+      ok: false,
+      reason: 'geojson-invalid',
+      detail: 'a linear ring needs at least 4 positions',
+    };
   }
   const points: GridPoint[] = [];
   for (let i = 0; i < ring.length; i++) {
     const pos: unknown = ring[i];
-    if (!Array.isArray(pos) || pos.length < 2 || typeof pos[0] !== 'number' || typeof pos[1] !== 'number') {
+    if (
+      !Array.isArray(pos) ||
+      pos.length < 2 ||
+      typeof pos[0] !== 'number' ||
+      typeof pos[1] !== 'number'
+    ) {
       return { ok: false, reason: 'geojson-invalid', detail: `position ${i} must be [lon, lat]` };
     }
     const p = toGrid([pos[0], pos[1]]);
-    if (p === undefined) return { ok: false, reason: 'geojson-invalid', detail: `position ${i} is not a finite lon/lat` };
+    if (p === undefined)
+      return {
+        ok: false,
+        reason: 'geojson-invalid',
+        detail: `position ${i} is not a finite lon/lat`,
+      };
     points.push(p);
   }
   const first = ring[0] as number[];
@@ -72,8 +101,17 @@ export function toGridJson(polygon: ValidPolygon): GridJson {
 }
 
 export function fromGridJson(input: unknown): ParseResult {
-  if (!isRecord(input) || input['crs'] !== GRID.crs || input['unit'] !== GRID.unit || !Array.isArray(input['ring'])) {
-    return { ok: false, reason: 'grid-json-invalid', detail: 'expected { crs: "EPSG:3812", unit: "mm", ring: [[x, y], ...] }' };
+  if (
+    !isRecord(input) ||
+    input['crs'] !== GRID.crs ||
+    input['unit'] !== GRID.unit ||
+    !Array.isArray(input['ring'])
+  ) {
+    return {
+      ok: false,
+      reason: 'grid-json-invalid',
+      detail: 'expected { crs: "EPSG:3812", unit: "mm", ring: [[x, y], ...] }',
+    };
   }
   return validate(input['ring'] as (readonly number[])[]);
 }

@@ -1,6 +1,13 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vite-plus/test';
-import { area2, areaMm2, areaMm2String, formatHectares, formatSquareMetres, type GridPoint } from '../src/index.ts';
+import {
+  area2,
+  areaMm2,
+  areaMm2String,
+  formatHectares,
+  formatSquareMetres,
+  type GridPoint,
+} from '../src/index.ts';
 import { ORIGIN, starPolygon } from './helpers/arbitraries.ts';
 
 describe('area', () => {
@@ -13,7 +20,8 @@ describe('area', () => {
         for (let i = 0; i < ring.length; i++) {
           const a = ring[i] as GridPoint;
           const b = ring[(i + 1) % ring.length] as GridPoint;
-          fan += (BigInt(a[0]) - ox) * (BigInt(b[1]) - oy) - (BigInt(a[1]) - oy) * (BigInt(b[0]) - ox);
+          fan +=
+            (BigInt(a[0]) - ox) * (BigInt(b[1]) - oy) - (BigInt(a[1]) - oy) * (BigInt(b[0]) - ox);
         }
         expect(area2(p)).toBe(fan);
         expect(areaMm2(p)).toBe(Number(fan) / 2);

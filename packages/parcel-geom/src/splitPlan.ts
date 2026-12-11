@@ -33,7 +33,12 @@ export type PlanFailure =
       readonly lineReason: CutReason;
       readonly detail: string;
     }
-  | { readonly ok: false; readonly reason: 'plan-duplicate-line'; readonly lineIndex: number; readonly detail: string }
+  | {
+      readonly ok: false;
+      readonly reason: 'plan-duplicate-line';
+      readonly lineIndex: number;
+      readonly detail: string;
+    }
   | {
       readonly ok: false;
       readonly reason: 'plan-empty' | 'cut-snap-invalid' | 'piece-below-minimum-area';
@@ -61,19 +66,27 @@ export function planChords(
   lines: readonly GridLine[],
   minAreaMm2: number | undefined,
 ): { readonly ok: true; readonly chords: readonly Chord[] } | PlanFailure {
-  if (!Array.isArray(lines) || lines.length === 0) return { ok: false, reason: 'plan-empty', detail: 'no lines' };
+  if (!Array.isArray(lines) || lines.length === 0)
+    return { ok: false, reason: 'plan-empty', detail: 'no lines' };
   const options = minAreaMm2 === undefined ? {} : { minAreaMm2 };
   for (let i = 0; i < lines.length; i++) {
     const r = cut(polygon, lines[i] as GridLine, options);
     if (!r.ok) {
-      return { ok: false, reason: 'plan-line-invalid', lineIndex: i, lineReason: r.reason, detail: r.detail };
+      return {
+        ok: false,
+        reason: 'plan-line-invalid',
+        lineIndex: i,
+        lineReason: r.reason,
+        detail: r.detail,
+      };
     }
   }
   const chords: Chord[] = [];
   const seen = new Map<string, number>();
   for (let i = 0; i < lines.length; i++) {
     const c = chordOf(ring, lines[i] as GridLine);
-    if (!c.ok) return { ok: false, reason: 'cut-snap-invalid', detail: `internal: line ${i}: ${c.detail}` };
+    if (!c.ok)
+      return { ok: false, reason: 'cut-snap-invalid', detail: `internal: line ${i}: ${c.detail}` };
     const ka = qKey(c.chord.from.point);
     const kb = qKey(c.chord.to.point);
     const key = ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;

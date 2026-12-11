@@ -35,7 +35,9 @@ export function isGridCoordinate(v: number): boolean {
 }
 
 export function isGridPoint(p: readonly number[]): boolean {
-  return p.length === 2 && isGridCoordinate(p[0] ?? Number.NaN) && isGridCoordinate(p[1] ?? Number.NaN);
+  return (
+    p.length === 2 && isGridCoordinate(p[0] ?? Number.NaN) && isGridCoordinate(p[1] ?? Number.NaN)
+  );
 }
 
 export function inExtent(p: GridPoint, extent: Extent = GRID.extent): boolean {

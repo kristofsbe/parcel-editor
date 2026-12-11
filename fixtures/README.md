@@ -10,14 +10,14 @@ Shared test cases for parcel geometry. `packages/parcel-geom` is tested against 
 
 ## Case files
 
-| File | Cases | What |
-|---|---|---|
-| `validate.json` | 31 | Valid and invalid rings, canonical form, exactness on long edges |
-| `cut.json` | 24 | Single cuts: convex, concave, through vertices, along edges, snapping, minimum area |
-| `split-plan.json` | 14 | Several lines at once: crossings, concurrent lines, parallel lines, refusals |
-| `divide.json` | 10 | Split off an area, equal parts, concave angle refusal |
-| `neighbour-cut.json` | 10 | Cuts next to neighbours: shared and partly shared edges, T-junctions |
-| `roundtrip.json` | 9 | Grid points and their WGS84 form |
+| File                 | Cases | What                                                                                |
+| -------------------- | ----- | ----------------------------------------------------------------------------------- |
+| `validate.json`      | 31    | Valid and invalid rings, canonical form, exactness on long edges                    |
+| `cut.json`           | 24    | Single cuts: convex, concave, through vertices, along edges, snapping, minimum area |
+| `split-plan.json`    | 14    | Several lines at once: crossings, concurrent lines, parallel lines, refusals        |
+| `divide.json`        | 10    | Split off an area, equal parts, concave angle refusal                               |
+| `neighbour-cut.json` | 10    | Cuts next to neighbours: shared and partly shared edges, T-junctions                |
+| `roundtrip.json`     | 9     | Grid points and their WGS84 form                                                    |
 
 Each case has a stable kebab-case `id`, a `description`, an `input` in grid millimetres and an `expected` outcome. Expected values were worked out by hand from the rules in `grid.json` (checked with a separate BigInt calculation), not taken from the implementation. Where a case has no hand-computable value (for example `pieceAreas2Mm2` on a slanted field), only the checkable parts are given (piece count, tolerance).
 
@@ -59,32 +59,32 @@ Fixtures use EPSG:3812 in integer millimetres. parcel-service's API uses EPSG:38
 
 Stable strings. When several checks fail, the first in `grid.json` `checkOrder` is reported.
 
-| Code | Used by | Meaning |
-|---|---|---|
-| `non-integer-coordinate` | validate, cut | A coordinate is not a safe integer number of millimetres (or a point is not two numbers). |
-| `out-of-extent` | validate, cut | A point lies outside extentMm. |
-| `too-few-vertices` | validate | Fewer than 3 distinct vertices. |
-| `duplicate-vertex` | validate | A vertex is visited twice, not consecutively (the ring touches itself at a vertex). |
-| `zero-area` | validate | All vertices are collinear. |
-| `self-intersection` | validate | Two non-adjacent edges cross or touch, or two adjacent edges fold back over each other (spike). |
-| `cut-degenerate-line` | cut | The two endpoints of the cut line are the same point. |
-| `cut-endpoint-inside` | cut | A cut endpoint lies strictly inside the parcel; endpoints must be outside or on the boundary. |
-| `cut-along-edge` | cut | The cut line overlaps a boundary edge over a positive length. |
-| `cut-misses-parcel` | cut | The cut line does not pass through the parcel interior. |
-| `cut-more-than-two-pieces` | cut | The cut line passes through the interior more than once, so it would make three or more pieces. |
-| `cut-snap-invalid` | cut, split plan, set, divide | After snapping, a piece, the parent or a neighbour would be invalid, or two of them would overlap. |
-| `piece-below-minimum-area` | cut, split plan, set, divide | A resulting piece is smaller than the minimum area. |
-| `plan-empty` | split plan | The split plan has no lines. |
-| `plan-line-invalid` | split plan | One line is not a valid two-piece cut of the original parcel; lineIndex and lineReason name it. |
-| `plan-duplicate-line` | split plan | Two lines cut along the same chord of the parcel (identical or overlapping collinear lines). |
-| `unknown-parcel` | set | The target id is not in the set. |
-| `duplicate-parcel-id` | set | Two parcels in the set have the same id. |
-| `set-overlap` | set | The input set already contains two parcels whose interiors intersect. |
-| `divide-invalid-target` | divide | The target area is not between 0 and the parcel area, or parts is not an integer from 2 to 1000. |
-| `divide-invalid-angle` | divide | The angle is not a finite number. |
-| `divide-angle-not-possible` | divide | A cut at this angle would cross the parcel more than once (concave parcel); choose another angle. |
-| `divide-tolerance-not-met` | divide | No cut at this angle gets within the tolerance of the target. |
-| `geojson-invalid` | parse | Not a GeoJSON Polygon (or a Feature holding one) with finite [lon, lat] positions and at least 4 positions. |
-| `grid-json-invalid` | parse | Not a grid-JSON object { crs: "EPSG:3812", unit: "mm", ring: [[x, y], ...] }. |
-| `not-closed` | parse | The first and last positions of a GeoJSON ring differ. |
-| `holes-not-supported` | parse | The polygon has interior rings; parcels have no holes. |
+| Code                        | Used by                      | Meaning                                                                                                     |
+| --------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `non-integer-coordinate`    | validate, cut                | A coordinate is not a safe integer number of millimetres (or a point is not two numbers).                   |
+| `out-of-extent`             | validate, cut                | A point lies outside extentMm.                                                                              |
+| `too-few-vertices`          | validate                     | Fewer than 3 distinct vertices.                                                                             |
+| `duplicate-vertex`          | validate                     | A vertex is visited twice, not consecutively (the ring touches itself at a vertex).                         |
+| `zero-area`                 | validate                     | All vertices are collinear.                                                                                 |
+| `self-intersection`         | validate                     | Two non-adjacent edges cross or touch, or two adjacent edges fold back over each other (spike).             |
+| `cut-degenerate-line`       | cut                          | The two endpoints of the cut line are the same point.                                                       |
+| `cut-endpoint-inside`       | cut                          | A cut endpoint lies strictly inside the parcel; endpoints must be outside or on the boundary.               |
+| `cut-along-edge`            | cut                          | The cut line overlaps a boundary edge over a positive length.                                               |
+| `cut-misses-parcel`         | cut                          | The cut line does not pass through the parcel interior.                                                     |
+| `cut-more-than-two-pieces`  | cut                          | The cut line passes through the interior more than once, so it would make three or more pieces.             |
+| `cut-snap-invalid`          | cut, split plan, set, divide | After snapping, a piece, the parent or a neighbour would be invalid, or two of them would overlap.          |
+| `piece-below-minimum-area`  | cut, split plan, set, divide | A resulting piece is smaller than the minimum area.                                                         |
+| `plan-empty`                | split plan                   | The split plan has no lines.                                                                                |
+| `plan-line-invalid`         | split plan                   | One line is not a valid two-piece cut of the original parcel; lineIndex and lineReason name it.             |
+| `plan-duplicate-line`       | split plan                   | Two lines cut along the same chord of the parcel (identical or overlapping collinear lines).                |
+| `unknown-parcel`            | set                          | The target id is not in the set.                                                                            |
+| `duplicate-parcel-id`       | set                          | Two parcels in the set have the same id.                                                                    |
+| `set-overlap`               | set                          | The input set already contains two parcels whose interiors intersect.                                       |
+| `divide-invalid-target`     | divide                       | The target area is not between 0 and the parcel area, or parts is not an integer from 2 to 1000.            |
+| `divide-invalid-angle`      | divide                       | The angle is not a finite number.                                                                           |
+| `divide-angle-not-possible` | divide                       | A cut at this angle would cross the parcel more than once (concave parcel); choose another angle.           |
+| `divide-tolerance-not-met`  | divide                       | No cut at this angle gets within the tolerance of the target.                                               |
+| `geojson-invalid`           | parse                        | Not a GeoJSON Polygon (or a Feature holding one) with finite [lon, lat] positions and at least 4 positions. |
+| `grid-json-invalid`         | parse                        | Not a grid-JSON object { crs: "EPSG:3812", unit: "mm", ring: [[x, y], ...] }.                               |
+| `not-closed`                | parse                        | The first and last positions of a GeoJSON ring differ.                                                      |
+| `holes-not-supported`       | parse                        | The polygon has interior rings; parcels have no holes.                                                      |

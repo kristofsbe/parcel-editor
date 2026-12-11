@@ -3,11 +3,7 @@
   "title": "parcel-editor geometry fixtures",
   "description": "One file per category. Coordinates are EPSG:3812 integer millimetres (see grid.json). Doubled areas are exact integers written as decimal strings.",
   "type": "object",
-  "required": [
-    "version",
-    "category",
-    "cases"
-  ],
+  "required": ["version", "category", "cases"],
   "oneOf": [
     {
       "properties": {
@@ -97,14 +93,7 @@
       "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
     },
     "category": {
-      "enum": [
-        "validate",
-        "cut",
-        "split-plan",
-        "divide",
-        "neighbour-cut",
-        "roundtrip"
-      ]
+      "enum": ["validate", "cut", "split-plan", "divide", "neighbour-cut", "roundtrip"]
     },
     "cases": {
       "type": "array"
@@ -356,11 +345,7 @@
       ]
     },
     "setReason": {
-      "enum": [
-        "unknown-parcel",
-        "duplicate-parcel-id",
-        "set-overlap"
-      ]
+      "enum": ["unknown-parcel", "duplicate-parcel-id", "set-overlap"]
     },
     "parseReason": {
       "description": "Reasons for GeoJSON and grid-JSON input (not used by fixture files; listed for clients).",
@@ -379,12 +364,7 @@
     },
     "validateCase": {
       "type": "object",
-      "required": [
-        "id",
-        "description",
-        "input",
-        "expected"
-      ],
+      "required": ["id", "description", "input", "expected"],
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -395,9 +375,7 @@
         },
         "input": {
           "type": "object",
-          "required": [
-            "ring"
-          ],
+          "required": ["ring"],
           "additionalProperties": false,
           "properties": {
             "ring": {
@@ -412,13 +390,7 @@
           "oneOf": [
             {
               "type": "object",
-              "required": [
-                "ok",
-                "area2Mm2",
-                "areaMm2",
-                "vertexCount",
-                "jtsValid"
-              ],
+              "required": ["ok", "area2Mm2", "areaMm2", "vertexCount", "jtsValid"],
               "additionalProperties": false,
               "properties": {
                 "ok": {
@@ -446,11 +418,7 @@
             },
             {
               "type": "object",
-              "required": [
-                "ok",
-                "reason",
-                "jtsValid"
-              ],
+              "required": ["ok", "reason", "jtsValid"],
               "additionalProperties": false,
               "properties": {
                 "ok": {
@@ -470,10 +438,7 @@
     },
     "piecesExpected": {
       "type": "object",
-      "required": [
-        "ok",
-        "pieceCount"
-      ],
+      "required": ["ok", "pieceCount"],
       "additionalProperties": false,
       "properties": {
         "ok": {
@@ -496,12 +461,7 @@
     },
     "cutCase": {
       "type": "object",
-      "required": [
-        "id",
-        "description",
-        "input",
-        "expected"
-      ],
+      "required": ["id", "description", "input", "expected"],
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -512,10 +472,7 @@
         },
         "input": {
           "type": "object",
-          "required": [
-            "ring",
-            "line"
-          ],
+          "required": ["ring", "line"],
           "additionalProperties": false,
           "properties": {
             "ring": {
@@ -536,10 +493,7 @@
             },
             {
               "type": "object",
-              "required": [
-                "ok",
-                "reason"
-              ],
+              "required": ["ok", "reason"],
               "additionalProperties": false,
               "properties": {
                 "ok": {
@@ -556,12 +510,7 @@
     },
     "splitPlanCase": {
       "type": "object",
-      "required": [
-        "id",
-        "description",
-        "input",
-        "expected"
-      ],
+      "required": ["id", "description", "input", "expected"],
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -572,10 +521,7 @@
         },
         "input": {
           "type": "object",
-          "required": [
-            "ring",
-            "lines"
-          ],
+          "required": ["ring", "lines"],
           "additionalProperties": false,
           "properties": {
             "ring": {
@@ -599,10 +545,7 @@
             },
             {
               "type": "object",
-              "required": [
-                "ok",
-                "reason"
-              ],
+              "required": ["ok", "reason"],
               "additionalProperties": false,
               "properties": {
                 "ok": {
@@ -626,12 +569,7 @@
     },
     "divideCase": {
       "type": "object",
-      "required": [
-        "id",
-        "description",
-        "input",
-        "expected"
-      ],
+      "required": ["id", "description", "input", "expected"],
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -642,10 +580,7 @@
         },
         "input": {
           "type": "object",
-          "required": [
-            "ring",
-            "target"
-          ],
+          "required": ["ring", "target"],
           "additionalProperties": false,
           "properties": {
             "ring": {
@@ -655,10 +590,7 @@
               "oneOf": [
                 {
                   "type": "object",
-                  "required": [
-                    "mode",
-                    "targetMm2"
-                  ],
+                  "required": ["mode", "targetMm2"],
                   "additionalProperties": false,
                   "properties": {
                     "mode": {
@@ -671,10 +603,7 @@
                 },
                 {
                   "type": "object",
-                  "required": [
-                    "mode",
-                    "parts"
-                  ],
+                  "required": ["mode", "parts"],
                   "additionalProperties": false,
                   "properties": {
                     "mode": {
@@ -699,12 +628,7 @@
           "oneOf": [
             {
               "type": "object",
-              "required": [
-                "ok",
-                "pieceCount",
-                "targetsMm2",
-                "toleranceMm2"
-              ],
+              "required": ["ok", "pieceCount", "targetsMm2", "toleranceMm2"],
               "additionalProperties": false,
               "properties": {
                 "ok": {
@@ -731,10 +655,7 @@
             },
             {
               "type": "object",
-              "required": [
-                "ok",
-                "reason"
-              ],
+              "required": ["ok", "reason"],
               "additionalProperties": false,
               "properties": {
                 "ok": {
@@ -751,12 +672,7 @@
     },
     "neighbourCutCase": {
       "type": "object",
-      "required": [
-        "id",
-        "description",
-        "input",
-        "expected"
-      ],
+      "required": ["id", "description", "input", "expected"],
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -767,21 +683,14 @@
         },
         "input": {
           "type": "object",
-          "required": [
-            "parcels",
-            "targetId",
-            "lines"
-          ],
+          "required": ["parcels", "targetId", "lines"],
           "additionalProperties": false,
           "properties": {
             "parcels": {
               "type": "array",
               "items": {
                 "type": "object",
-                "required": [
-                  "id",
-                  "ring"
-                ],
+                "required": ["id", "ring"],
                 "additionalProperties": false,
                 "properties": {
                   "id": {
@@ -813,11 +722,7 @@
           "oneOf": [
             {
               "type": "object",
-              "required": [
-                "ok",
-                "pieceCount",
-                "neighbours"
-              ],
+              "required": ["ok", "pieceCount", "neighbours"],
               "additionalProperties": false,
               "properties": {
                 "ok": {
@@ -837,11 +742,7 @@
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "required": [
-                      "id",
-                      "vertexCount",
-                      "area2Mm2"
-                    ],
+                    "required": ["id", "vertexCount", "area2Mm2"],
                     "additionalProperties": false,
                     "properties": {
                       "id": {
@@ -865,10 +766,7 @@
             },
             {
               "type": "object",
-              "required": [
-                "ok",
-                "reason"
-              ],
+              "required": ["ok", "reason"],
               "additionalProperties": false,
               "properties": {
                 "ok": {
@@ -895,12 +793,7 @@
     },
     "roundtripCase": {
       "type": "object",
-      "required": [
-        "id",
-        "description",
-        "input",
-        "expected"
-      ],
+      "required": ["id", "description", "input", "expected"],
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -911,9 +804,7 @@
         },
         "input": {
           "type": "object",
-          "required": [
-            "grid"
-          ],
+          "required": ["grid"],
           "additionalProperties": false,
           "properties": {
             "grid": {
@@ -923,9 +814,7 @@
         },
         "expected": {
           "type": "object",
-          "required": [
-            "lonLat"
-          ],
+          "required": ["lonLat"],
           "additionalProperties": false,
           "properties": {
             "lonLat": {

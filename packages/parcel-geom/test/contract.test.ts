@@ -19,7 +19,14 @@ import { validateJson } from './helpers/jsonSchema.ts';
 const fixturesSchema = readJson('schema/fixtures.schema.json') as Record<string, unknown>;
 const resultsSchema = readJson('schema/results.schema.json') as Record<string, unknown>;
 const gridSchema = readJson('schema/grid.schema.json') as Record<string, unknown>;
-const ALL_REASONS = new Set<string>([...VALIDATE_REASONS, ...CUT_REASONS, ...PLAN_REASONS, ...SET_REASONS, ...DIVIDE_REASONS, ...PARSE_REASONS]);
+const ALL_REASONS = new Set<string>([
+  ...VALIDATE_REASONS,
+  ...CUT_REASONS,
+  ...PLAN_REASONS,
+  ...SET_REASONS,
+  ...DIVIDE_REASONS,
+  ...PARSE_REASONS,
+]);
 const defs = fixturesSchema['$defs'] as Record<string, { enum?: string[] }>;
 const SHA = '0123456789abcdef0123456789abcdef01234567';
 
@@ -30,7 +37,8 @@ describe('fixtures contract', () => {
 
   it('every fixture file carries the fixtures VERSION', () => {
     const version = readFileSync(join(FIXTURES_DIR, 'VERSION'), 'utf8').trim();
-    for (const file of FIXTURE_FILES) expect((readJson(file) as { version: string }).version).toBe(version);
+    for (const file of FIXTURE_FILES)
+      expect((readJson(file) as { version: string }).version).toBe(version);
     expect((readJson('grid.json') as { version: string }).version).toBe(version);
   });
 
@@ -57,7 +65,12 @@ describe('fixtures contract', () => {
     expect(grid.crs).toBe(GRID.crs);
     expect(grid.unit).toBe(GRID.unit);
     expect(grid.proj4).toBe(EPSG_3812_PROJ4);
-    expect({ minX: grid.extentMm.minX, minY: grid.extentMm.minY, maxX: grid.extentMm.maxX, maxY: grid.extentMm.maxY }).toEqual(GRID.extent);
+    expect({
+      minX: grid.extentMm.minX,
+      minY: grid.extentMm.minY,
+      maxX: grid.extentMm.maxX,
+      maxY: grid.extentMm.maxY,
+    }).toEqual(GRID.extent);
     expect(grid.minAreaMm2Default).toBe(GRID.minAreaMm2Default);
     expect(grid.wgs84.decimals).toBe(GRID.wgs84Decimals);
     expect(grid.divideTolerance.floorMm2).toBe(GRID.divideToleranceFloorMm2);
@@ -80,7 +93,9 @@ describe('fixtures contract', () => {
   it('every reason code the code can return is listed once, with the same meaning, in grid.json and both schemas', () => {
     const grid = readJson('grid.json') as { reasonCodes: Record<string, { meaning: string }> };
     expect(new Set(Object.keys(grid.reasonCodes))).toEqual(ALL_REASONS);
-    const listed = (defs['reasonCode'] as unknown as { oneOf: { const: string; description: string }[] }).oneOf;
+    const listed = (
+      defs['reasonCode'] as unknown as { oneOf: { const: string; description: string }[] }
+    ).oneOf;
     expect(new Set(listed.map((r) => r.const))).toEqual(ALL_REASONS);
     expect(listed.length).toBe(ALL_REASONS.size);
     for (const r of listed) expect(r.description).toBe(grid.reasonCodes[r.const]?.meaning);
@@ -96,7 +111,18 @@ describe('fixtures contract', () => {
   });
 
   it('the schema checker rejects a broken case', () => {
-    const bad = { version: '0.1.0', category: 'cut', cases: [{ id: 'Bad Id', description: 'x', input: { ring: [], line: [[0, 0]] }, expected: { ok: false, reason: 'nope' } }] };
+    const bad = {
+      version: '0.1.0',
+      category: 'cut',
+      cases: [
+        {
+          id: 'Bad Id',
+          description: 'x',
+          input: { ring: [], line: [[0, 0]] },
+          expected: { ok: false, reason: 'nope' },
+        },
+      ],
+    };
     expect(validateJson(fixturesSchema, bad).length).toBeGreaterThan(0);
   });
 });

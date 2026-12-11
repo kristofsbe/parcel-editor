@@ -3,21 +3,12 @@
   "title": "parcel-geom results over the fixture corpus",
   "description": "Written by packages/parcel-geom/scripts/gen-results.ts. One entry per fixture case, in fixture order. Rings are canonical (counter-clockwise, closed, starting at the smallest x then y). Pieces are sorted by ring; inserted points by x, then y. Doubled areas are exact integers as decimal strings.",
   "type": "object",
-  "required": [
-    "generator",
-    "fixturesVersion",
-    "fixturesSha256",
-    "results"
-  ],
+  "required": ["generator", "fixturesVersion", "fixturesSha256", "results"],
   "additionalProperties": false,
   "properties": {
     "generator": {
       "type": "object",
-      "required": [
-        "package",
-        "version",
-        "gitSha"
-      ],
+      "required": ["package", "version", "gitSha"],
       "additionalProperties": false,
       "properties": {
         "package": {
@@ -54,14 +45,7 @@
     },
     "results": {
       "type": "object",
-      "required": [
-        "validate",
-        "cut",
-        "split-plan",
-        "divide",
-        "neighbour-cut",
-        "roundtrip"
-      ],
+      "required": ["validate", "cut", "split-plan", "divide", "neighbour-cut", "roundtrip"],
       "additionalProperties": false,
       "properties": {
         "validate": {
@@ -169,11 +153,7 @@
     },
     "polygon": {
       "type": "object",
-      "required": [
-        "ring",
-        "areaMm2",
-        "area2Mm2"
-      ],
+      "required": ["ring", "areaMm2", "area2Mm2"],
       "additionalProperties": false,
       "properties": {
         "ring": {
@@ -189,11 +169,7 @@
     },
     "failure": {
       "type": "object",
-      "required": [
-        "id",
-        "ok",
-        "reason"
-      ],
+      "required": ["id", "ok", "reason"],
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -216,13 +192,7 @@
     },
     "validateOk": {
       "type": "object",
-      "required": [
-        "id",
-        "ok",
-        "ring",
-        "areaMm2",
-        "area2Mm2"
-      ],
+      "required": ["id", "ok", "ring", "areaMm2", "area2Mm2"],
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -244,13 +214,7 @@
     },
     "piecesOk": {
       "type": "object",
-      "required": [
-        "id",
-        "ok",
-        "pieces",
-        "parent",
-        "inserted"
-      ],
+      "required": ["id", "ok", "pieces", "parent", "inserted"],
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -343,14 +307,7 @@
     },
     "neighbourOk": {
       "type": "object",
-      "required": [
-        "id",
-        "ok",
-        "pieces",
-        "parent",
-        "inserted",
-        "neighbours"
-      ],
+      "required": ["id", "ok", "pieces", "parent", "inserted", "neighbours"],
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -379,13 +336,7 @@
           "type": "array",
           "items": {
             "type": "object",
-            "required": [
-              "id",
-              "ring",
-              "areaMm2",
-              "area2Mm2",
-              "changed"
-            ],
+            "required": ["id", "ring", "areaMm2", "area2Mm2", "changed"],
             "additionalProperties": false,
             "properties": {
               "id": {
@@ -410,13 +361,7 @@
     },
     "roundtripOk": {
       "type": "object",
-      "required": [
-        "id",
-        "ok",
-        "grid",
-        "lonLat",
-        "gridAgain"
-      ],
+      "required": ["id", "ok", "grid", "lonLat", "gridAgain"],
       "additionalProperties": false,
       "properties": {
         "id": {

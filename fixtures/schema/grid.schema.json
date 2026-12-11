@@ -34,12 +34,7 @@
     },
     "metres": {
       "type": "object",
-      "required": [
-        "note",
-        "mmToMetres",
-        "metresToMm",
-        "decimals"
-      ],
+      "required": ["note", "mmToMetres", "metresToMm", "decimals"],
       "properties": {
         "note": {
           "type": "string"
@@ -60,13 +55,7 @@
     },
     "extentMm": {
       "type": "object",
-      "required": [
-        "minX",
-        "minY",
-        "maxX",
-        "maxY",
-        "inclusive"
-      ],
+      "required": ["minX", "minY", "maxX", "maxY", "inclusive"],
       "properties": {
         "minX": {
           "type": "integer"
@@ -87,17 +76,11 @@
     },
     "splitConservation": {
       "type": "object",
-      "required": [
-        "vsParentWithInserted",
-        "vsOriginalParent"
-      ],
+      "required": ["vsParentWithInserted", "vsOriginalParent"],
       "properties": {
         "vsParentWithInserted": {
           "type": "object",
-          "required": [
-            "toleranceMm2",
-            "rule"
-          ],
+          "required": ["toleranceMm2", "rule"],
           "properties": {
             "toleranceMm2": {
               "const": 0
@@ -134,13 +117,7 @@
     },
     "snapping": {
       "type": "object",
-      "required": [
-        "rule",
-        "formula",
-        "ties",
-        "jts",
-        "appliesTo"
-      ],
+      "required": ["rule", "formula", "ties", "jts", "appliesTo"],
       "properties": {
         "rule": {
           "const": "round-half-up"
@@ -161,12 +138,7 @@
     },
     "sharedEdgeRule": {
       "type": "object",
-      "required": [
-        "rule",
-        "partlySharedEdges",
-        "which",
-        "validation"
-      ],
+      "required": ["rule", "partlySharedEdges", "which", "validation"],
       "properties": {
         "rule": {
           "type": "string"
@@ -187,11 +159,7 @@
     },
     "divideTolerance": {
       "type": "object",
-      "required": [
-        "floorMm2",
-        "perimeterFactorMm",
-        "rule"
-      ],
+      "required": ["floorMm2", "perimeterFactorMm", "rule"],
       "properties": {
         "floorMm2": {
           "type": "integer"
@@ -206,14 +174,7 @@
     },
     "wgs84": {
       "type": "object",
-      "required": [
-        "decimals",
-        "toGrid",
-        "fromGrid",
-        "roundTrip",
-        "roundTripFromWgs84",
-        "ties"
-      ],
+      "required": ["decimals", "toGrid", "fromGrid", "roundTrip", "roundTripFromWgs84", "ties"],
       "properties": {
         "decimals": {
           "type": "integer"
@@ -270,10 +231,7 @@
       "properties": {
         "non-integer-coordinate": {
           "type": "object",
-          "required": [
-            "usedBy",
-            "meaning"
-          ],
+          "required": ["usedBy", "meaning"],
           "properties": {
             "usedBy": {
               "type": "string"
@@ -286,10 +244,7 @@
         },
         "out-of-extent": {
           "type": "object",
-          "required": [
-            "usedBy",
-            "meaning"
-          ],
+          "required": ["usedBy", "meaning"],
           "properties": {
             "usedBy": {
               "type": "string"
@@ -302,10 +257,7 @@
         },
         "too-few-vertices": {
           "type": "object",
-          "required": [
-            "usedBy",
-            "meaning"
-          ],
+          "required": ["usedBy", "meaning"],
           "properties": {
             "usedBy": {
               "type": "string"
@@ -318,10 +270,7 @@
         },
         "duplicate-vertex": {
           "type": "object",
-          "required": [
-            "usedBy",
-            "meaning"
-          ],
+          "required": ["usedBy", "meaning"],
           "properties": {
             "usedBy": {
               "type": "string"
@@ -334,10 +283,7 @@
         },
         "zero-area": {
           "type": "object",
-          "required": [
-            "usedBy",
-            "meaning"
-          ],
+          "required": ["usedBy", "meaning"],
           "properties": {
             "usedBy": {
               "type": "string"
@@ -350,10 +296,7 @@
         },
         "self-intersection": {
           "type": "object",
-          "required": [
-            "usedBy",
-            "meaning"
-          ],
+          "required": ["usedBy", "meaning"],
           "properties": {
             "usedBy": {
               "type": "string"
@@ -366,10 +309,7 @@
         },
         "cut-degenerate-line": {
           "type": "object",
-          "required": [
-            "usedBy",
-            "meaning"
-          ],
+          "required": ["usedBy", "meaning"],
           "properties": {
             "usedBy": {
               "type": "string"
@@ -382,10 +322,7 @@
         },
         "cut-endpoint-inside": {
           "type": "object",
-          "required": [
-            "usedBy",
-            "meaning"
-          ],
+          "required": ["usedBy", "meaning"],
           "properties": {
             "usedBy": {
               "type": "string"
@@ -398,10 +335,7 @@
         },
         "cut-along-edge": {
           "type": "object",
-          "required": [
-            "usedBy",
-            "meaning"
-          ],
+          "required": ["usedBy", "meaning"],
           "properties": {
             "usedBy": {
               "type": "string"
@@ -414,10 +348,7 @@
         },
         "cut-misses-parcel": {
           "type": "object",
-          "required": [
-            "usedBy",
-            "meaning"
-          ],
+          "required": ["usedBy", "meaning"],
           "properties": {
             "usedBy": {
               "type": "string"
@@ -430,10 +361,7 @@
         },
         "cut-more-than-two-pieces": {
           "type": "object",
-          "required": [
-            "usedBy",
-            "meaning"
-          ],
+          "required": ["usedBy", "meaning"],
           "properties": {
             "usedBy": {
               "type": "string"
@@ -446,10 +374,7 @@
         },
         "cut-snap-invalid": {
           "type": "object",
-          "required": [
-            "usedBy",
-            "meaning"
-          ],
+          "required": ["usedBy", "meaning"],
           "properties": {
             "usedBy": {
               "type": "string"
@@ -462,10 +387,7 @@
         },
         "piece-below-minimum-area": {
           "type": "object",
-          "required": [
-            "usedBy",
-            "meaning"
-          ],
+          "required": ["usedBy", "meaning"],
           "properties": {
             "usedBy": {
               "type": "string"
@@ -478,10 +400,7 @@
         },
         "plan-empty": {
           "type": "object",
-          "required": [
-            "usedBy",
-            "meaning"
-          ],
+          "required": ["usedBy", "meaning"],
           "properties": {
             "usedBy": {
               "type": "string"
@@ -494,10 +413,7 @@
         },
         "plan-line-invalid": {
           "type": "object",
-          "required": [
-            "usedBy",
-            "meaning"
-          ],
+          "required": ["usedBy", "meaning"],
           "properties": {
             "usedBy": {
               "type": "string"
@@ -510,10 +426,7 @@
         },
         "plan-duplicate-line": {
           "type": "object",
-          "required": [
-            "usedBy",
-            "meaning"
-          ],
+          "required": ["usedBy", "meaning"],
           "properties": {
             "usedBy": {
               "type": "string"
@@ -526,10 +439,7 @@
         },
         "unknown-parcel": {
           "type": "object",
-          "required": [
-            "usedBy",
-            "meaning"
-          ],
+          "required": ["usedBy", "meaning"],
           "properties": {
             "usedBy": {
               "type": "string"
@@ -542,10 +452,7 @@
         },
         "duplicate-parcel-id": {
           "type": "object",
-          "required": [
-            "usedBy",
-            "meaning"
-          ],
+          "required": ["usedBy", "meaning"],
           "properties": {
             "usedBy": {
               "type": "string"
@@ -558,10 +465,7 @@
         },
         "set-overlap": {
           "type": "object",
-          "required": [
-            "usedBy",
-            "meaning"
-          ],
+          "required": ["usedBy", "meaning"],
           "properties": {
             "usedBy": {
               "type": "string"
@@ -574,10 +478,7 @@
         },
         "divide-invalid-target": {
           "type": "object",
-          "required": [
-            "usedBy",
-            "meaning"
-          ],
+          "required": ["usedBy", "meaning"],
           "properties": {
             "usedBy": {
               "type": "string"
@@ -590,10 +491,7 @@
         },
         "divide-invalid-angle": {
           "type": "object",
-          "required": [
-            "usedBy",
-            "meaning"
-          ],
+          "required": ["usedBy", "meaning"],
           "properties": {
             "usedBy": {
               "type": "string"
@@ -606,10 +504,7 @@
         },
         "divide-angle-not-possible": {
           "type": "object",
-          "required": [
-            "usedBy",
-            "meaning"
-          ],
+          "required": ["usedBy", "meaning"],
           "properties": {
             "usedBy": {
               "type": "string"
@@ -622,10 +517,7 @@
         },
         "divide-tolerance-not-met": {
           "type": "object",
-          "required": [
-            "usedBy",
-            "meaning"
-          ],
+          "required": ["usedBy", "meaning"],
           "properties": {
             "usedBy": {
               "type": "string"
@@ -638,10 +530,7 @@
         },
         "geojson-invalid": {
           "type": "object",
-          "required": [
-            "usedBy",
-            "meaning"
-          ],
+          "required": ["usedBy", "meaning"],
           "properties": {
             "usedBy": {
               "type": "string"
@@ -654,10 +543,7 @@
         },
         "grid-json-invalid": {
           "type": "object",
-          "required": [
-            "usedBy",
-            "meaning"
-          ],
+          "required": ["usedBy", "meaning"],
           "properties": {
             "usedBy": {
               "type": "string"
@@ -670,10 +556,7 @@
         },
         "not-closed": {
           "type": "object",
-          "required": [
-            "usedBy",
-            "meaning"
-          ],
+          "required": ["usedBy", "meaning"],
           "properties": {
             "usedBy": {
               "type": "string"
@@ -686,10 +569,7 @@
         },
         "holes-not-supported": {
           "type": "object",
-          "required": [
-            "usedBy",
-            "meaning"
-          ],
+          "required": ["usedBy", "meaning"],
           "properties": {
             "usedBy": {
               "type": "string"

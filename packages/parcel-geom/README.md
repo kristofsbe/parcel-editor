@@ -1,4 +1,5 @@
 <!-- draft: needs Gemini pass -->
+
 # @kristofsbe/parcel-geom
 
 Exact geometry for land parcels on a 1 mm grid in EPSG:3812 (Belgian Lambert 2008): validate a parcel, measure its area, cut it, split it with a plan of several lines, divide it by area, and keep neighbours exact while doing so. Pure TypeScript, no DOM, one runtime dependency (proj4, used only at the WGS84 edge).

@@ -20,7 +20,11 @@ function edgeD2(p: GridPoint, u: GridPoint, v: GridPoint): [bigint, bigint] | un
   return [c * c, len2];
 }
 
-const scene = fc.tuple(fc.array(convexPolygon(20_000, 6), { minLength: 1, maxLength: 3 }), localPoint(25_000), fc.integer({ min: 0, max: 5_000 }));
+const scene = fc.tuple(
+  fc.array(convexPolygon(20_000, 6), { minLength: 1, maxLength: 3 }),
+  localPoint(25_000),
+  fc.integer({ min: 0, max: 5_000 }),
+);
 
 describe('snap', () => {
   it('prefers the nearest vertex within tolerance, then the nearest edge, else returns the point', () => {
@@ -29,7 +33,10 @@ describe('snap', () => {
         const r = snap(p, set, tol);
         const tol2 = BigInt(tol) * BigInt(tol);
         const verts = set.flatMap((poly) => poly.ring.slice(0, -1));
-        const nearestVertex = verts.reduce<bigint | undefined>((m, v) => (m === undefined || d2(p, v) < m ? d2(p, v) : m), undefined);
+        const nearestVertex = verts.reduce<bigint | undefined>(
+          (m, v) => (m === undefined || d2(p, v) < m ? d2(p, v) : m),
+          undefined,
+        );
         if (r.kind === 'vertex') {
           expect(d2(p, r.point) <= tol2).toBe(true);
           expect(d2(p, r.point)).toBe(nearestVertex);
@@ -66,10 +73,25 @@ describe('snap', () => {
     const a = square(0);
     const b = square(10_000);
     // (10000, 0) is a vertex of both squares.
-    expect(snap(at0(10_000, 3), [a, b], 5)).toEqual({ kind: 'vertex', point: at0(10_000, 0), polygon: 0, vertex: 1 });
-    expect(snap(at0(10_000, 3), [b, a], 5)).toEqual({ kind: 'vertex', point: at0(10_000, 0), polygon: 0, vertex: 0 });
+    expect(snap(at0(10_000, 3), [a, b], 5)).toEqual({
+      kind: 'vertex',
+      point: at0(10_000, 0),
+      polygon: 0,
+      vertex: 1,
+    });
+    expect(snap(at0(10_000, 3), [b, a], 5)).toEqual({
+      kind: 'vertex',
+      point: at0(10_000, 0),
+      polygon: 0,
+      vertex: 0,
+    });
     // On the shared edge, away from vertices: the edge of the first polygon wins.
-    expect(snap(at0(10_002, 5_000), [a, b], 5)).toEqual({ kind: 'edge', point: at0(10_000, 5_000), polygon: 0, edge: 1 });
+    expect(snap(at0(10_002, 5_000), [a, b], 5)).toEqual({
+      kind: 'edge',
+      point: at0(10_000, 5_000),
+      polygon: 0,
+      edge: 1,
+    });
   });
 
   it('never throws on odd tolerances', () => {

@@ -9,7 +9,11 @@ import { arrange, chordOf, CHORD_REASONS, minArea2Of, type InsertedVertex } from
 import { GRID, type GridLine } from './grid.ts';
 import { vertices, type ValidPolygon } from './validate.ts';
 
-export const CUT_REASONS = [...CHORD_REASONS, 'cut-snap-invalid', 'piece-below-minimum-area'] as const;
+export const CUT_REASONS = [
+  ...CHORD_REASONS,
+  'cut-snap-invalid',
+  'piece-below-minimum-area',
+] as const;
 
 export type CutReason = (typeof CUT_REASONS)[number];
 
@@ -38,7 +42,11 @@ export function cut(polygon: ValidPolygon, line: GridLine, options: CutOptions =
   if (!r.ok) return r;
   const [a, b] = r.value.pieces;
   if (a === undefined || b === undefined || r.value.pieces.length !== 2) {
-    return { ok: false, reason: 'cut-snap-invalid', detail: `expected 2 pieces, got ${r.value.pieces.length}` };
+    return {
+      ok: false,
+      reason: 'cut-snap-invalid',
+      detail: `expected 2 pieces, got ${r.value.pieces.length}`,
+    };
   }
   return { ok: true, pieces: [a, b], inserted: r.value.inserted, parent: r.value.parent };
 }

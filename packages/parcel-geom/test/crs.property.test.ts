@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vite-plus/test';
 import { fromGrid, GRID, toGrid, type GridPoint } from '../src/index.ts';
 
 const { minX, minY, maxX, maxY } = GRID.extent;
-const extentPoint: fc.Arbitrary<GridPoint> = fc.tuple(fc.integer({ min: minX, max: maxX }), fc.integer({ min: minY, max: maxY }));
+const extentPoint: fc.Arbitrary<GridPoint> = fc.tuple(
+  fc.integer({ min: minX, max: maxX }),
+  fc.integer({ min: minY, max: maxY }),
+);
 
 describe('WGS84 round trip', () => {
   it('toGrid(fromGrid(p)) == p for every grid point in the extent (9 decimals)', () => {
@@ -17,7 +20,10 @@ describe('WGS84 round trip', () => {
   });
 
   it('WGS84 -> grid -> WGS84 -> grid lands on the same grid point', () => {
-    const lonLat = fc.tuple(fc.double({ min: 2.6, max: 6.3, noNaN: true }), fc.double({ min: 49.6, max: 51.4, noNaN: true }));
+    const lonLat = fc.tuple(
+      fc.double({ min: 2.6, max: 6.3, noNaN: true }),
+      fc.double({ min: 49.6, max: 51.4, noNaN: true }),
+    );
     fc.assert(
       fc.property(lonLat, (ll) => {
         const p = toGrid(ll);

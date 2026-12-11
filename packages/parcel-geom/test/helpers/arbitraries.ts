@@ -27,13 +27,21 @@ export function convexHull(points: readonly GridPoint[]): GridPoint[] {
   if (pts.length < 3) return pts;
   const lower: GridPoint[] = [];
   for (const p of pts) {
-    while (lower.length >= 2 && crossB(lower[lower.length - 2] as GridPoint, lower[lower.length - 1] as GridPoint, p) <= 0n) lower.pop();
+    while (
+      lower.length >= 2 &&
+      crossB(lower[lower.length - 2] as GridPoint, lower[lower.length - 1] as GridPoint, p) <= 0n
+    )
+      lower.pop();
     lower.push(p);
   }
   const upper: GridPoint[] = [];
   for (let i = pts.length - 1; i >= 0; i--) {
     const p = pts[i] as GridPoint;
-    while (upper.length >= 2 && crossB(upper[upper.length - 2] as GridPoint, upper[upper.length - 1] as GridPoint, p) <= 0n) upper.pop();
+    while (
+      upper.length >= 2 &&
+      crossB(upper[upper.length - 2] as GridPoint, upper[upper.length - 1] as GridPoint, p) <= 0n
+    )
+      upper.pop();
     upper.push(p);
   }
   return [...lower.slice(0, -1), ...upper.slice(0, -1)];
@@ -46,7 +54,9 @@ function mustValidate(ring: readonly GridPoint[]): ValidPolygon | undefined {
 
 /** Local offsets in [-size, size] mm. */
 export const localPoint = (size: number): fc.Arbitrary<GridPoint> =>
-  fc.tuple(fc.integer({ min: -size, max: size }), fc.integer({ min: -size, max: size })).map(([x, y]) => at0(x, y));
+  fc
+    .tuple(fc.integer({ min: -size, max: size }), fc.integer({ min: -size, max: size }))
+    .map(([x, y]) => at0(x, y));
 
 /** Convex polygon with 3+ vertices, up to ~2 * size across. */
 export const convexPolygon = (size = 150_000, maxPoints = 12): fc.Arbitrary<ValidPolygon> =>
@@ -64,7 +74,11 @@ export const convexPolygon = (size = 150_000, maxPoints = 12): fc.Arbitrary<Vali
 export const starPolygon = (maxVertices = 14): fc.Arbitrary<ValidPolygon> =>
   fc
     .array(
-      fc.tuple(fc.integer({ min: -1000, max: 1000 }), fc.integer({ min: -1000, max: 1000 }), fc.integer({ min: 20, max: 150 })),
+      fc.tuple(
+        fc.integer({ min: -1000, max: 1000 }),
+        fc.integer({ min: -1000, max: 1000 }),
+        fc.integer({ min: 20, max: 150 }),
+      ),
       { minLength: 3, maxLength: maxVertices },
     )
     .map((spokes) => {
@@ -79,7 +93,8 @@ export const starPolygon = (maxVertices = 14): fc.Arbitrary<ValidPolygon> =>
       const pts: GridPoint[] = [];
       let prev: [number, number] | undefined;
       for (const [x, y, k] of usable) {
-        if (prev !== undefined && prev[0] * y - prev[1] * x === 0 && prev[0] * x + prev[1] * y > 0) continue; // same direction
+        if (prev !== undefined && prev[0] * y - prev[1] * x === 0 && prev[0] * x + prev[1] * y > 0)
+          continue; // same direction
         pts.push(at0(x * k, y * k));
         prev = [x, y];
       }
@@ -87,16 +102,26 @@ export const starPolygon = (maxVertices = 14): fc.Arbitrary<ValidPolygon> =>
     })
     .filter((p): p is ValidPolygon => p !== undefined);
 
-export const anyPolygon = (): fc.Arbitrary<ValidPolygon> => fc.oneof(convexPolygon(), starPolygon());
+export const anyPolygon = (): fc.Arbitrary<ValidPolygon> =>
+  fc.oneof(convexPolygon(), starPolygon());
 
 function bbox(p: ValidPolygon): { minX: number; minY: number; maxX: number; maxY: number } {
   const xs = p.ring.map((v) => v[0]);
   const ys = p.ring.map((v) => v[1]);
-  return { minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys) };
+  return {
+    minX: Math.min(...xs),
+    minY: Math.min(...ys),
+    maxX: Math.max(...xs),
+    maxY: Math.max(...ys),
+  };
 }
 
 /** A line through `through` with integer direction `dir`, extended past the polygon's bounding box. */
-export function lineThrough(p: ValidPolygon, through: GridPoint, dir: readonly [number, number]): GridLine {
+export function lineThrough(
+  p: ValidPolygon,
+  through: GridPoint,
+  dir: readonly [number, number],
+): GridLine {
   const b = bbox(p);
   const span = b.maxX - b.minX + (b.maxY - b.minY) + 10;
   const len = Math.max(Math.abs(dir[0]), Math.abs(dir[1]));
@@ -115,7 +140,10 @@ export const direction = (): fc.Arbitrary<readonly [number, number]> =>
 /** A random point of the polygon's bounding box (may be outside a concave polygon). */
 export const pointInBox = (p: ValidPolygon): fc.Arbitrary<GridPoint> => {
   const b = bbox(p);
-  return fc.tuple(fc.integer({ min: b.minX, max: b.maxX }), fc.integer({ min: b.minY, max: b.maxY }));
+  return fc.tuple(
+    fc.integer({ min: b.minX, max: b.maxX }),
+    fc.integer({ min: b.minY, max: b.maxY }),
+  );
 };
 
 /** Line through a random point of the bounding box in a random direction. */
@@ -127,14 +155,21 @@ export const centrePoint = (p: ValidPolygon): fc.Arbitrary<GridPoint> => {
   const ring = p.ring.slice(0, -1);
   const n = ring.length;
   return fc
-    .tuple(fc.integer({ min: 0, max: n - 1 }), fc.integer({ min: 1, max: n - 2 }), fc.integer({ min: 1, max: n - 2 }))
+    .tuple(
+      fc.integer({ min: 0, max: n - 1 }),
+      fc.integer({ min: 1, max: n - 2 }),
+      fc.integer({ min: 1, max: n - 2 }),
+    )
     .map(([i, a0, b0]) => {
       const a = Math.min(a0, b0);
       const b = Math.max(a0, b0) + 1; // 1 <= a < b <= n - 1
       const u = ring[i] as GridPoint;
       const v = ring[(i + a) % n] as GridPoint;
       const w = ring[(i + b) % n] as GridPoint;
-      return [Math.round((u[0] + v[0] + w[0]) / 3), Math.round((u[1] + v[1] + w[1]) / 3)] as GridPoint;
+      return [
+        Math.round((u[0] + v[0] + w[0]) / 3),
+        Math.round((u[1] + v[1] + w[1]) / 3),
+      ] as GridPoint;
     });
 };
 
@@ -159,7 +194,10 @@ export const jitteredGrid = (): fc.Arbitrary<Tiling> =>
       rows: fc.integer({ min: 1, max: 3 }),
       cols: fc.integer({ min: 2, max: 3 }),
       cell: fc.integer({ min: 30_000, max: 120_000 }),
-      jitter: fc.array(fc.tuple(fc.integer({ min: -9000, max: 9000 }), fc.integer({ min: -9000, max: 9000 })), { minLength: 16, maxLength: 16 }),
+      jitter: fc.array(
+        fc.tuple(fc.integer({ min: -9000, max: 9000 }), fc.integer({ min: -9000, max: 9000 })),
+        { minLength: 16, maxLength: 16 },
+      ),
     })
     .map(({ rows, cols, cell, jitter }) => {
       const node = (r: number, c: number): GridPoint => {
@@ -189,7 +227,10 @@ export const brickTiling = (): fc.Arbitrary<Tiling> =>
       rows: fc.integer({ min: 2, max: 3 }),
       height: fc.integer({ min: 20_000, max: 80_000 }),
       unit: fc.integer({ min: 1_000, max: 3_000 }),
-      breaks: fc.array(fc.uniqueArray(fc.integer({ min: 1, max: 9 }), { minLength: 1, maxLength: 3 }), { minLength: 3, maxLength: 3 }),
+      breaks: fc.array(
+        fc.uniqueArray(fc.integer({ min: 1, max: 9 }), { minLength: 1, maxLength: 3 }),
+        { minLength: 3, maxLength: 3 },
+      ),
     })
     .map(({ rows, height, unit, breaks }) => {
       const step = 10 * unit; // x positions are multiples of 10 * unit, so y = 3 * x / 10 is an integer
@@ -201,7 +242,12 @@ export const brickTiling = (): fc.Arbitrary<Tiling> =>
         for (let i = 0; i + 1 < xs.length; i++) {
           const x0 = xs[i] as number;
           const x1 = xs[i + 1] as number;
-          const v = validate([boundary(r, x0), boundary(r, x1), boundary(r + 1, x1), boundary(r + 1, x0)]);
+          const v = validate([
+            boundary(r, x0),
+            boundary(r, x1),
+            boundary(r + 1, x1),
+            boundary(r + 1, x0),
+          ]);
           if (v.ok) parcels.push({ id: `r${r}-${i}`, polygon: v.polygon });
         }
       }

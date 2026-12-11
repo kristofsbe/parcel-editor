@@ -27,7 +27,12 @@ export function orient(a: GridPoint, b: GridPoint, c: GridPoint): Sign {
   const aby = b[1] - a[1];
   const acx = c[0] - a[0];
   const acy = c[1] - a[1];
-  if (Math.abs(abx) < FAST && Math.abs(aby) < FAST && Math.abs(acx) < FAST && Math.abs(acy) < FAST) {
+  if (
+    Math.abs(abx) < FAST &&
+    Math.abs(aby) < FAST &&
+    Math.abs(acx) < FAST &&
+    Math.abs(acy) < FAST
+  ) {
     return signOf(abx * acy - aby * acx);
   }
   return signOf(cross(a, b, c));
@@ -109,7 +114,7 @@ export function gcd(a: bigint, b: bigint): bigint {
 /** Floor division for BigInt (BigInt `/` truncates toward zero). */
 export function floorDiv(a: bigint, b: bigint): bigint {
   const q = a / b;
-  return (a % b !== 0n && (a < 0n) !== (b < 0n)) ? q - 1n : q;
+  return a % b !== 0n && a < 0n !== b < 0n ? q - 1n : q;
 }
 
 export function qPoint(x: bigint, y: bigint, d: bigint): QPoint {
@@ -188,7 +193,11 @@ export function lineSegmentPoint(a: GridPoint, b: GridPoint, p: GridPoint, q: Gr
   const cp = cross(a, b, p);
   const cq = cross(a, b, q);
   // X = (p * (-cq) + q * cp) / (cp - cq)
-  return qPoint(BigInt(p[0]) * -cq + BigInt(q[0]) * cp, BigInt(p[1]) * -cq + BigInt(q[1]) * cp, cp - cq);
+  return qPoint(
+    BigInt(p[0]) * -cq + BigInt(q[0]) * cp,
+    BigInt(p[1]) * -cq + BigInt(q[1]) * cp,
+    cp - cq,
+  );
 }
 
 /** Intersection of two rational segments known to cross properly. */

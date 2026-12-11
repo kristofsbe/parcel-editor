@@ -4,7 +4,14 @@ import { join } from 'node:path';
 
 export const FIXTURES_DIR = fileURLToPath(new URL('../../../../fixtures/', import.meta.url));
 
-export const FIXTURE_FILES = ['validate.json', 'cut.json', 'split-plan.json', 'divide.json', 'neighbour-cut.json', 'roundtrip.json'] as const;
+export const FIXTURE_FILES = [
+  'validate.json',
+  'cut.json',
+  'split-plan.json',
+  'divide.json',
+  'neighbour-cut.json',
+  'roundtrip.json',
+] as const;
 
 export function readJson(file: string): unknown {
   return JSON.parse(readFileSync(join(FIXTURES_DIR, file), 'utf8'));
@@ -23,7 +30,14 @@ export interface ValidateCase {
   description: string;
   input: { ring: number[][] };
   expected:
-    | { ok: true; area2Mm2: string; areaMm2: number; vertexCount: number; ring?: Pt[]; jtsValid: boolean }
+    | {
+        ok: true;
+        area2Mm2: string;
+        areaMm2: number;
+        vertexCount: number;
+        ring?: Pt[];
+        jtsValid: boolean;
+      }
     | { ok: false; reason: string; jtsValid: boolean };
 }
 
@@ -59,14 +73,25 @@ export interface DivideCase {
     minAreaMm2?: number;
   };
   expected:
-    | { ok: true; pieceCount: number; targetsMm2: number[]; toleranceMm2: number; pieceAreas2Mm2?: string[] }
+    | {
+        ok: true;
+        pieceCount: number;
+        targetsMm2: number[];
+        toleranceMm2: number;
+        pieceAreas2Mm2?: string[];
+      }
     | { ok: false; reason: string };
 }
 
 export interface NeighbourCase {
   id: string;
   description: string;
-  input: { parcels: { id: string; ring: Pt[] }[]; targetId: string; lines: [Pt, Pt][]; minAreaMm2?: number };
+  input: {
+    parcels: { id: string; ring: Pt[] }[];
+    targetId: string;
+    lines: [Pt, Pt][];
+    minAreaMm2?: number;
+  };
   expected:
     | {
         ok: true;

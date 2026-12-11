@@ -13,6 +13,16 @@ export default defineConfig({
     },
   },
   test: {
-    exclude: ['**/node_modules/**', 'lint/canaries/**', 'proof/out/**'],
+    // Each package keeps its own test config (setup files, seeds, timeouts).
+    projects: [
+      'packages/*',
+      {
+        test: {
+          name: 'repo',
+          include: ['proof/**/*.test.ts', 'scripts/**/*.test.ts'],
+          exclude: ['**/node_modules/**', 'lint/canaries/**', 'proof/out/**'],
+        },
+      },
+    ],
   },
 });

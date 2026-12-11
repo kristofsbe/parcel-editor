@@ -8,9 +8,28 @@
 type Schema = boolean | { readonly [k: string]: unknown };
 
 const KNOWN = new Set([
-  '$schema', '$id', '$ref', '$defs', 'title', 'description', 'type', 'const', 'enum', 'properties',
-  'required', 'additionalProperties', 'items', 'prefixItems', 'minItems', 'maxItems', 'minLength',
-  'pattern', 'minimum', 'oneOf', 'anyOf', 'allOf',
+  '$schema',
+  '$id',
+  '$ref',
+  '$defs',
+  'title',
+  'description',
+  'type',
+  'const',
+  'enum',
+  'properties',
+  'required',
+  'additionalProperties',
+  'items',
+  'prefixItems',
+  'minItems',
+  'maxItems',
+  'minLength',
+  'pattern',
+  'minimum',
+  'oneOf',
+  'anyOf',
+  'allOf',
 ]);
 
 function typeOf(v: unknown): string {
@@ -40,44 +59,60 @@ export function validateJson(root: Schema, value: unknown): string[] {
       out.push(`${path}: not allowed`);
       return;
     }
-    for (const k of Object.keys(schema)) if (!KNOWN.has(k)) throw new Error(`unsupported keyword ${k} at ${path}`);
+    for (const k of Object.keys(schema))
+      if (!KNOWN.has(k)) throw new Error(`unsupported keyword ${k} at ${path}`);
     if (typeof schema['$ref'] === 'string') check(resolve(schema['$ref']), v, path, out);
     if (typeof schema['type'] === 'string' && !matchesType(v, schema['type'])) {
       out.push(`${path}: expected ${schema['type']}, got ${typeOf(v)}`);
       return;
     }
-    if ('const' in schema && JSON.stringify(schema['const']) !== JSON.stringify(v)) out.push(`${path}: expected const ${JSON.stringify(schema['const'])}`);
-    if (Array.isArray(schema['enum']) && !schema['enum'].some((e) => JSON.stringify(e) === JSON.stringify(v))) {
+    if ('const' in schema && JSON.stringify(schema['const']) !== JSON.stringify(v))
+      out.push(`${path}: expected const ${JSON.stringify(schema['const'])}`);
+    if (
+      Array.isArray(schema['enum']) &&
+      !schema['enum'].some((e) => JSON.stringify(e) === JSON.stringify(v))
+    ) {
       out.push(`${path}: ${JSON.stringify(v)} not in enum`);
     }
     if (typeof v === 'string') {
-      if (typeof schema['pattern'] === 'string' && !new RegExp(schema['pattern'], 'u').test(v)) out.push(`${path}: does not match ${schema['pattern']}`);
-      if (typeof schema['minLength'] === 'number' && v.length < schema['minLength']) out.push(`${path}: too short`);
+      if (typeof schema['pattern'] === 'string' && !new RegExp(schema['pattern'], 'u').test(v))
+        out.push(`${path}: does not match ${schema['pattern']}`);
+      if (typeof schema['minLength'] === 'number' && v.length < schema['minLength'])
+        out.push(`${path}: too short`);
     }
-    if (typeof v === 'number' && typeof schema['minimum'] === 'number' && v < schema['minimum']) out.push(`${path}: below minimum`);
+    if (typeof v === 'number' && typeof schema['minimum'] === 'number' && v < schema['minimum'])
+      out.push(`${path}: below minimum`);
     if (Array.isArray(v)) {
-      if (typeof schema['minItems'] === 'number' && v.length < schema['minItems']) out.push(`${path}: fewer than ${schema['minItems']} items`);
-      if (typeof schema['maxItems'] === 'number' && v.length > schema['maxItems']) out.push(`${path}: more than ${schema['maxItems']} items`);
-      const prefix = Array.isArray(schema['prefixItems']) ? (schema['prefixItems'] as Schema[]) : [];
+      if (typeof schema['minItems'] === 'number' && v.length < schema['minItems'])
+        out.push(`${path}: fewer than ${schema['minItems']} items`);
+      if (typeof schema['maxItems'] === 'number' && v.length > schema['maxItems'])
+        out.push(`${path}: more than ${schema['maxItems']} items`);
+      const prefix = Array.isArray(schema['prefixItems'])
+        ? (schema['prefixItems'] as Schema[])
+        : [];
       prefix.forEach((s, i) => {
         if (i < v.length) check(s, v[i], `${path}[${i}]`, out);
       });
       if ('items' in schema) {
-        for (let i = prefix.length; i < v.length; i++) check(schema['items'] as Schema, v[i], `${path}[${i}]`, out);
+        for (let i = prefix.length; i < v.length; i++)
+          check(schema['items'] as Schema, v[i], `${path}[${i}]`, out);
       }
     }
     if (typeOf(v) === 'object') {
       const obj = v as Record<string, unknown>;
       const props = (schema['properties'] ?? {}) as Record<string, Schema>;
       if (Array.isArray(schema['required'])) {
-        for (const r of schema['required'] as string[]) if (!(r in obj)) out.push(`${path}: missing ${r}`);
+        for (const r of schema['required'] as string[])
+          if (!(r in obj)) out.push(`${path}: missing ${r}`);
       }
       for (const [k, val] of Object.entries(obj)) {
         if (k in props) check(props[k] as Schema, val, `${path}.${k}`, out);
-        else if ('additionalProperties' in schema) check(schema['additionalProperties'] as Schema, val, `${path}.${k}`, out);
+        else if ('additionalProperties' in schema)
+          check(schema['additionalProperties'] as Schema, val, `${path}.${k}`, out);
       }
     }
-    if (Array.isArray(schema['allOf'])) for (const s of schema['allOf'] as Schema[]) check(s, v, path, out);
+    if (Array.isArray(schema['allOf']))
+      for (const s of schema['allOf'] as Schema[]) check(s, v, path, out);
     if (Array.isArray(schema['anyOf'])) {
       const ok = (schema['anyOf'] as Schema[]).some((s) => {
         const e: string[] = [];
@@ -94,7 +129,9 @@ export function validateJson(root: Schema, value: unknown): string[] {
       });
       const passing = results.filter((e) => e.length === 0).length;
       if (passing !== 1) {
-        out.push(`${path}: matches ${passing} of oneOf (${results.map((e) => e[0] ?? 'ok').join(' | ')})`);
+        out.push(
+          `${path}: matches ${passing} of oneOf (${results.map((e) => e[0] ?? 'ok').join(' | ')})`,
+        );
       }
     }
   };

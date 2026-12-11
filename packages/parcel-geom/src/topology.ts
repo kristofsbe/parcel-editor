@@ -13,7 +13,15 @@ import { arrange, chordOf, minArea2Of, type InsertedVertex } from './arrangement
 import type { CutReason } from './cut.ts';
 import { at, GRID, samePoint, type GridLine, type GridPoint } from './grid.ts';
 import { overlaps, ringsOverlap } from './overlaps.ts';
-import { dot, qFromGrid, onSegment, qCompareAlong, qEquals, qOrient, type QPoint } from './predicates.ts';
+import {
+  dot,
+  qFromGrid,
+  onSegment,
+  qCompareAlong,
+  qEquals,
+  qOrient,
+  type QPoint,
+} from './predicates.ts';
 import { planChords, type PlanFailure, type SplitPlanOptions } from './splitPlan.ts';
 import { validate, vertices, type ValidPolygon } from './validate.ts';
 
@@ -83,7 +91,11 @@ function pointStrictlyInside(u: GridPoint, v: GridPoint, w: GridPoint): boolean 
   return !samePoint(u, w) && !samePoint(v, w) && onSegment(u, v, w);
 }
 
-function addExtra(map: Map<number, Array<{ q: QPoint; grid: GridPoint }>>, edge: number, grid: GridPoint): void {
+function addExtra(
+  map: Map<number, Array<{ q: QPoint; grid: GridPoint }>>,
+  edge: number,
+  grid: GridPoint,
+): void {
   const list = map.get(edge) ?? [];
   if (!list.some((e) => samePoint(e.grid, grid))) list.push({ q: qFromGrid(grid), grid });
   map.set(edge, list);
@@ -97,16 +109,22 @@ export function splitPlanInSet(
 ): SplitPlanInSetResult {
   const ids = new Set<string>();
   for (const p of set) {
-    if (ids.has(p.id)) return { ok: false, reason: 'duplicate-parcel-id', detail: `id ${p.id} occurs twice` };
+    if (ids.has(p.id))
+      return { ok: false, reason: 'duplicate-parcel-id', detail: `id ${p.id} occurs twice` };
     ids.add(p.id);
   }
   const targetIndex = set.findIndex((p) => p.id === targetId);
   const target = set[targetIndex];
-  if (target === undefined) return { ok: false, reason: 'unknown-parcel', detail: `no parcel with id ${targetId}` };
+  if (target === undefined)
+    return { ok: false, reason: 'unknown-parcel', detail: `no parcel with id ${targetId}` };
   const clash = overlaps(set.map((p) => p.polygon))[0];
   if (clash !== undefined) {
     const [i, j] = clash;
-    return { ok: false, reason: 'set-overlap', detail: `parcels ${set[i]?.id} and ${set[j]?.id} overlap` };
+    return {
+      ok: false,
+      reason: 'set-overlap',
+      detail: `parcels ${set[i]?.id} and ${set[j]?.id} overlap`,
+    };
   }
 
   const ring = vertices(target.polygon);
@@ -114,7 +132,9 @@ export function splitPlanInSet(
   if (!first.ok) return first;
 
   // Conform partially shared edges around every boundary point that will be snapped.
-  const others = set.map((p, i) => ({ index: i, parcel: p, ring: vertices(p.polygon) })).filter((o) => o.index !== targetIndex);
+  const others = set
+    .map((p, i) => ({ index: i, parcel: p, ring: vertices(p.polygon) }))
+    .filter((o) => o.index !== targetIndex);
   const targetExtra = new Map<number, Array<{ q: QPoint; grid: GridPoint }>>();
   const otherExtra = others.map(() => new Map<number, Array<{ q: QPoint; grid: GridPoint }>>());
   for (const chord of first.chords) {
@@ -127,8 +147,11 @@ export function splitPlanInSet(
           const u = at(o.ring, e);
           const v = at(o.ring, e + 1);
           if (!strictlyInside(u, v, bp.point)) continue;
-          for (const w of [u, v]) if (pointStrictlyInside(p, q, w)) addExtra(targetExtra, bp.edge, w);
-          for (const w of [p, q]) if (pointStrictlyInside(u, v, w)) addExtra(otherExtra[k] as Map<number, Array<{ q: QPoint; grid: GridPoint }>>, e, w);
+          for (const w of [u, v])
+            if (pointStrictlyInside(p, q, w)) addExtra(targetExtra, bp.edge, w);
+          for (const w of [p, q])
+            if (pointStrictlyInside(u, v, w))
+              addExtra(otherExtra[k] as Map<number, Array<{ q: QPoint; grid: GridPoint }>>, e, w);
         }
       });
     }
@@ -138,7 +161,8 @@ export function splitPlanInSet(
   const chords = [];
   for (let i = 0; i < lines.length; i++) {
     const c = chordOf(conformed, lines[i] as GridLine);
-    if (!c.ok) return { ok: false, reason: 'cut-snap-invalid', detail: `internal: line ${i}: ${c.detail}` };
+    if (!c.ok)
+      return { ok: false, reason: 'cut-snap-invalid', detail: `internal: line ${i}: ${c.detail}` };
     chords.push(c.chord);
   }
   const r = arrange(conformed, chords, minArea2Of(options.minAreaMm2, GRID.minAreaMm2Default));
@@ -148,7 +172,10 @@ export function splitPlanInSet(
   const changed: string[] = [];
   for (let k = 0; k < others.length; k++) {
     const o = others[k] as (typeof others)[number];
-    const withConform = insertIntoEdges(o.ring, otherExtra[k] as Map<number, Array<{ q: QPoint; grid: GridPoint }>>);
+    const withConform = insertIntoEdges(
+      o.ring,
+      otherExtra[k] as Map<number, Array<{ q: QPoint; grid: GridPoint }>>,
+    );
     const extra = new Map<number, Array<{ q: QPoint; grid: GridPoint }>>();
     for (let e = 0; e < withConform.length; e++) {
       const u = (withConform[e] as { grid: GridPoint }).grid;
@@ -168,7 +195,11 @@ export function splitPlanInSet(
     const after = insertIntoEdges(before, extra).map((x) => x.grid);
     const v = validate(after);
     if (!v.ok) {
-      return { ok: false, reason: 'cut-snap-invalid', detail: `neighbour ${o.parcel.id} after snapping: ${v.detail}` };
+      return {
+        ok: false,
+        reason: 'cut-snap-invalid',
+        detail: `neighbour ${o.parcel.id} after snapping: ${v.detail}`,
+      };
     }
     neighbours.push({ id: o.parcel.id, polygon: v.polygon });
     changed.push(o.parcel.id);
@@ -179,14 +210,25 @@ export function splitPlanInSet(
     for (let j = r.value.pieces.length; j < finalRings.length; j++) {
       if (ringsOverlap(finalRings[i] as GridPoint[], finalRings[j] as GridPoint[])) {
         const id = neighbours[j - r.value.pieces.length]?.id;
-        return { ok: false, reason: 'cut-snap-invalid', detail: `piece ${i} overlaps parcel ${id} after snapping` };
+        return {
+          ok: false,
+          reason: 'cut-snap-invalid',
+          detail: `piece ${i} overlaps parcel ${id} after snapping`,
+        };
       }
     }
   }
   if (changed.length > 0 && overlaps(neighbours.map((p) => p.polygon)).length > 0) {
     return { ok: false, reason: 'cut-snap-invalid', detail: 'neighbours overlap after snapping' };
   }
-  return { ok: true, pieces: r.value.pieces, inserted: r.value.inserted, parent: r.value.parent, neighbours, changed };
+  return {
+    ok: true,
+    pieces: r.value.pieces,
+    inserted: r.value.inserted,
+    parent: r.value.parent,
+    neighbours,
+    changed,
+  };
 }
 
 export function cutInSet(
@@ -197,7 +239,8 @@ export function cutInSet(
 ): CutInSetResult {
   const r = splitPlanInSet(set, targetId, [line], options);
   if (!r.ok) {
-    if (r.reason === 'plan-line-invalid') return { ok: false, reason: r.lineReason, detail: r.detail };
+    if (r.reason === 'plan-line-invalid')
+      return { ok: false, reason: r.lineReason, detail: r.detail };
     if (r.reason === 'plan-empty' || r.reason === 'plan-duplicate-line') {
       return { ok: false, reason: 'cut-snap-invalid', detail: `internal: ${r.detail}` };
     }
@@ -205,9 +248,20 @@ export function cutInSet(
   }
   const [a, b] = r.pieces;
   if (a === undefined || b === undefined || r.pieces.length !== 2) {
-    return { ok: false, reason: 'cut-snap-invalid', detail: `expected 2 pieces, got ${r.pieces.length}` };
+    return {
+      ok: false,
+      reason: 'cut-snap-invalid',
+      detail: `expected 2 pieces, got ${r.pieces.length}`,
+    };
   }
-  return { ok: true, pieces: [a, b], inserted: r.inserted, parent: r.parent, neighbours: r.neighbours, changed: r.changed };
+  return {
+    ok: true,
+    pieces: [a, b],
+    inserted: r.inserted,
+    parent: r.parent,
+    neighbours: r.neighbours,
+    changed: r.changed,
+  };
 }
 
 /**
@@ -215,9 +269,12 @@ export function cutInSet(
  * are not identical. Empty for a conforming set (every shared edge is exactly
  * shared). T-junctions in the input show up here; a cut never adds new ones.
  */
-export function sharedEdgeMismatches(
-  set: readonly ValidPolygon[],
-): Array<{ readonly a: number; readonly b: number; readonly edgeA: GridLine; readonly edgeB: GridLine }> {
+export function sharedEdgeMismatches(set: readonly ValidPolygon[]): Array<{
+  readonly a: number;
+  readonly b: number;
+  readonly edgeA: GridLine;
+  readonly edgeB: GridLine;
+}> {
   const rings = set.map(vertices);
   const out: Array<{ a: number; b: number; edgeA: GridLine; edgeB: GridLine }> = [];
   for (let i = 0; i < rings.length; i++) {

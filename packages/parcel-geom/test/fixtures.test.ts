@@ -65,9 +65,12 @@ describe('cut.json', () => {
       }
       if (!r.ok) throw new Error(`expected ok, got ${r.reason}: ${r.detail}`);
       expect(r.pieces.length).toBe(c.expected.pieceCount);
-      if (c.expected.pieceAreas2Mm2) expect(sortArea2(r.pieces.map(area2))).toEqual(c.expected.pieceAreas2Mm2);
-      if (c.expected.parentArea2Mm2) expect(area2(r.parent).toString()).toBe(c.expected.parentArea2Mm2);
-      if (c.expected.inserted) expect(sortPoints(r.inserted.map((v) => v.point))).toEqual(c.expected.inserted);
+      if (c.expected.pieceAreas2Mm2)
+        expect(sortArea2(r.pieces.map(area2))).toEqual(c.expected.pieceAreas2Mm2);
+      if (c.expected.parentArea2Mm2)
+        expect(area2(r.parent).toString()).toBe(c.expected.parentArea2Mm2);
+      if (c.expected.inserted)
+        expect(sortPoints(r.inserted.map((v) => v.point))).toEqual(c.expected.inserted);
     });
   }
 });
@@ -89,9 +92,12 @@ describe('split-plan.json', () => {
       }
       if (!r.ok) throw new Error(`expected ok, got ${r.reason}: ${r.detail}`);
       expect(r.pieces.length).toBe(c.expected.pieceCount);
-      if (c.expected.pieceAreas2Mm2) expect(sortArea2(r.pieces.map(area2))).toEqual(c.expected.pieceAreas2Mm2);
-      if (c.expected.parentArea2Mm2) expect(area2(r.parent).toString()).toBe(c.expected.parentArea2Mm2);
-      if (c.expected.inserted) expect(sortPoints(r.inserted.map((v) => v.point))).toEqual(c.expected.inserted);
+      if (c.expected.pieceAreas2Mm2)
+        expect(sortArea2(r.pieces.map(area2))).toEqual(c.expected.pieceAreas2Mm2);
+      if (c.expected.parentArea2Mm2)
+        expect(area2(r.parent).toString()).toBe(c.expected.parentArea2Mm2);
+      if (c.expected.inserted)
+        expect(sortPoints(r.inserted.map((v) => v.point))).toEqual(c.expected.inserted);
       expect(overlaps(r.pieces)).toEqual([]);
     });
   }
@@ -116,9 +122,12 @@ describe('divide.json', () => {
       c.expected.targetsMm2.forEach((t, i) => {
         const piece = r.pieces[i];
         if (piece === undefined) throw new Error(`no piece ${i}`);
-        expect(Math.abs(areaMm2(piece) - t)).toBeLessThanOrEqual(c.expected.ok ? c.expected.toleranceMm2 : 0);
+        expect(Math.abs(areaMm2(piece) - t)).toBeLessThanOrEqual(
+          c.expected.ok ? c.expected.toleranceMm2 : 0,
+        );
       });
-      if (c.expected.pieceAreas2Mm2) expect(sortArea2(r.pieces.map(area2))).toEqual(c.expected.pieceAreas2Mm2);
+      if (c.expected.pieceAreas2Mm2)
+        expect(sortArea2(r.pieces.map(area2))).toEqual(c.expected.pieceAreas2Mm2);
       expect(overlaps(r.pieces)).toEqual([]);
     });
   }
@@ -130,15 +139,20 @@ describe('neighbour-cut.json', () => {
       const set = c.input.parcels.map((p) => ({ id: p.id, polygon: valid(p.ring) }));
       const options = c.input.minAreaMm2 === undefined ? {} : { minAreaMm2: c.input.minAreaMm2 };
       const lines = c.input.lines as GridLine[];
-      const r = lines.length === 1 ? cutInSet(set, c.input.targetId, lines[0] as GridLine, options) : splitPlanInSet(set, c.input.targetId, lines, options);
+      const r =
+        lines.length === 1
+          ? cutInSet(set, c.input.targetId, lines[0] as GridLine, options)
+          : splitPlanInSet(set, c.input.targetId, lines, options);
       if (!c.expected.ok) {
         expect(r.ok ? 'ok' : r.reason).toBe(c.expected.reason);
         return;
       }
       if (!r.ok) throw new Error(`expected ok, got ${r.reason}: ${r.detail}`);
       expect(r.pieces.length).toBe(c.expected.pieceCount);
-      if (c.expected.pieceAreas2Mm2) expect(sortArea2(r.pieces.map(area2))).toEqual(c.expected.pieceAreas2Mm2);
-      if (c.expected.inserted) expect(sortPoints(r.inserted.map((v) => v.point))).toEqual(c.expected.inserted);
+      if (c.expected.pieceAreas2Mm2)
+        expect(sortArea2(r.pieces.map(area2))).toEqual(c.expected.pieceAreas2Mm2);
+      if (c.expected.inserted)
+        expect(sortPoints(r.inserted.map((v) => v.point))).toEqual(c.expected.inserted);
       for (const n of c.expected.neighbours) {
         const got = r.neighbours.find((p) => p.id === n.id);
         if (got === undefined) throw new Error(`neighbour ${n.id} missing`);

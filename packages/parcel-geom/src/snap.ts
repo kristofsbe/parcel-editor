@@ -9,12 +9,26 @@ import { dist2, snapToGrid, qPoint } from './predicates.ts';
 import { vertices, type ValidPolygon } from './validate.ts';
 
 export type SnapResult =
-  | { readonly kind: 'vertex'; readonly point: GridPoint; readonly polygon: number; readonly vertex: number }
-  | { readonly kind: 'edge'; readonly point: GridPoint; readonly polygon: number; readonly edge: number }
+  | {
+      readonly kind: 'vertex';
+      readonly point: GridPoint;
+      readonly polygon: number;
+      readonly vertex: number;
+    }
+  | {
+      readonly kind: 'edge';
+      readonly point: GridPoint;
+      readonly polygon: number;
+      readonly edge: number;
+    }
   | { readonly kind: 'none'; readonly point: GridPoint };
 
 /** Tolerance is in whole millimetres (fractions are dropped); a negative or non-finite one snaps nothing. */
-export function snap(point: GridPoint, set: readonly ValidPolygon[], toleranceMm: number): SnapResult {
+export function snap(
+  point: GridPoint,
+  set: readonly ValidPolygon[],
+  toleranceMm: number,
+): SnapResult {
   const none: SnapResult = { kind: 'none', point };
   if (!isGridPoint(point) || !Number.isFinite(toleranceMm) || toleranceMm < 0) return none;
   const tol = BigInt(Math.floor(toleranceMm));

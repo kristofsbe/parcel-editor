@@ -1,7 +1,14 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vite-plus/test';
 import { cut, CUT_REASONS, type GridPoint } from '../src/index.ts';
-import { anyPolygon, convexPolygon, direction, lineAcross, lineThrough, lineThroughCentre } from './helpers/arbitraries.ts';
+import {
+  anyPolygon,
+  convexPolygon,
+  direction,
+  lineAcross,
+  lineThrough,
+  lineThroughCentre,
+} from './helpers/arbitraries.ts';
 import { FC_RUNS } from './helpers/fc.ts';
 import { expectAreaBound, expectInsertedUsed, expectTiles } from './helpers/invariants.ts';
 
@@ -11,19 +18,22 @@ describe('cut properties', () => {
   it('a line through the inside of a convex polygon gives exactly two valid pieces that tile it', () => {
     let refused = 0;
     fc.assert(
-      fc.property(convexPolygon().chain((p) => fc.tuple(fc.constant(p), lineThroughCentre(p))), ([p, line]) => {
-        const r = cut(p, line, noMinimum);
-        if (!r.ok) {
-          // Snapping may refuse a cut that leaves a sliver; nothing else is allowed here.
-          expect(r.reason).toBe('cut-snap-invalid');
-          refused++;
-          return;
-        }
-        expect(r.pieces.length).toBe(2);
-        expectTiles(r.parent, r.pieces);
-        expectInsertedUsed(r.parent, r.pieces, r.inserted);
-        expectAreaBound(p, r.parent, r.inserted);
-      }),
+      fc.property(
+        convexPolygon().chain((p) => fc.tuple(fc.constant(p), lineThroughCentre(p))),
+        ([p, line]) => {
+          const r = cut(p, line, noMinimum);
+          if (!r.ok) {
+            // Snapping may refuse a cut that leaves a sliver; nothing else is allowed here.
+            expect(r.reason).toBe('cut-snap-invalid');
+            refused++;
+            return;
+          }
+          expect(r.pieces.length).toBe(2);
+          expectTiles(r.parent, r.pieces);
+          expectInsertedUsed(r.parent, r.pieces, r.inserted);
+          expectAreaBound(p, r.parent, r.inserted);
+        },
+      ),
     );
     expect(refused).toBeLessThan(Math.max(3, FC_RUNS * 0.002));
   });
@@ -63,36 +73,45 @@ describe('cut properties', () => {
 
   it('never throws on any polygon and line; refusals carry a known reason; successes tile the parent', () => {
     fc.assert(
-      fc.property(anyPolygon().chain((p) => fc.tuple(fc.constant(p), lineAcross(p))), ([p, line]) => {
-        const r = cut(p, line, noMinimum);
-        if (!r.ok) {
-          expect(CUT_REASONS).toContain(r.reason);
-          return;
-        }
-        expectTiles(r.parent, r.pieces);
-        expectAreaBound(p, r.parent, r.inserted);
-      }),
+      fc.property(
+        anyPolygon().chain((p) => fc.tuple(fc.constant(p), lineAcross(p))),
+        ([p, line]) => {
+          const r = cut(p, line, noMinimum);
+          if (!r.ok) {
+            expect(CUT_REASONS).toContain(r.reason);
+            return;
+          }
+          expectTiles(r.parent, r.pieces);
+          expectAreaBound(p, r.parent, r.inserted);
+        },
+      ),
     );
   });
 
   it('does not depend on the direction of the line', () => {
     fc.assert(
-      fc.property(anyPolygon().chain((p) => fc.tuple(fc.constant(p), lineAcross(p))), ([p, [a, b]]) => {
-        expect(cut(p, [b, a], noMinimum)).toEqual(cut(p, [a, b], noMinimum));
-      }),
+      fc.property(
+        anyPolygon().chain((p) => fc.tuple(fc.constant(p), lineAcross(p))),
+        ([p, [a, b]]) => {
+          expect(cut(p, [b, a], noMinimum)).toEqual(cut(p, [a, b], noMinimum));
+        },
+      ),
     );
   });
 
   it('refuses pieces below the minimum area', () => {
     fc.assert(
-      fc.property(convexPolygon().chain((p) => fc.tuple(fc.constant(p), lineThroughCentre(p))), ([p, line]) => {
-        const free = cut(p, line, noMinimum);
-        if (!free.ok) return;
-        const smallest = free.pieces.map(areaOf).sort((x, y) => x - y)[0] as number;
-        const r = cut(p, line, { minAreaMm2: smallest + 1 });
-        expect(r.ok ? 'ok' : r.reason).toBe('piece-below-minimum-area');
-        expect(cut(p, line, { minAreaMm2: smallest }).ok).toBe(true);
-      }),
+      fc.property(
+        convexPolygon().chain((p) => fc.tuple(fc.constant(p), lineThroughCentre(p))),
+        ([p, line]) => {
+          const free = cut(p, line, noMinimum);
+          if (!free.ok) return;
+          const smallest = free.pieces.map(areaOf).sort((x, y) => x - y)[0] as number;
+          const r = cut(p, line, { minAreaMm2: smallest + 1 });
+          expect(r.ok ? 'ok' : r.reason).toBe('piece-below-minimum-area');
+          expect(cut(p, line, { minAreaMm2: smallest }).ok).toBe(true);
+        },
+      ),
     );
   });
 
@@ -103,7 +122,8 @@ describe('cut properties', () => {
         const c = ring[0] as GridPoint;
         const r = cut(p, lineThrough(p, c, d), noMinimum);
         // Through a vertex of a convex polygon: two pieces, along an edge, or only touching.
-        if (!r.ok) expect(['cut-along-edge', 'cut-misses-parcel', 'cut-snap-invalid']).toContain(r.reason);
+        if (!r.ok)
+          expect(['cut-along-edge', 'cut-misses-parcel', 'cut-snap-invalid']).toContain(r.reason);
       }),
     );
   });

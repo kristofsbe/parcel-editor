@@ -31,9 +31,21 @@ interface Case {
   readonly input: Record<string, unknown>;
 }
 
-export const FIXTURE_FILES = ['grid.json', 'validate.json', 'cut.json', 'split-plan.json', 'divide.json', 'neighbour-cut.json', 'roundtrip.json'] as const;
+export const FIXTURE_FILES = [
+  'grid.json',
+  'validate.json',
+  'cut.json',
+  'split-plan.json',
+  'divide.json',
+  'neighbour-cut.json',
+  'roundtrip.json',
+] as const;
 
-function polygon(p: ValidPolygon): { ring: readonly GridPoint[]; areaMm2: number; area2Mm2: string } {
+function polygon(p: ValidPolygon): {
+  ring: readonly GridPoint[];
+  areaMm2: number;
+  area2Mm2: string;
+} {
   return { ring: p.ring, areaMm2: areaMm2(p), area2Mm2: area2(p).toString() };
 }
 
@@ -43,7 +55,10 @@ function points(inserted: readonly InsertedVertex[]): GridPoint[] {
 
 type Failure = { id: string; ok: false; reason: string; lineIndex?: number; lineReason?: string };
 
-function failure(id: string, r: { reason: string; lineIndex?: number; lineReason?: string }): Failure {
+function failure(
+  id: string,
+  r: { reason: string; lineIndex?: number; lineReason?: string },
+): Failure {
   const out: Failure = { id, ok: false, reason: r.reason };
   if (r.lineIndex !== undefined) out.lineIndex = r.lineIndex;
   if (r.lineReason !== undefined) out.lineReason = r.lineReason;
@@ -58,7 +73,8 @@ export function buildResults(fixturesDir: string, gitSha: string, packageVersion
   const read = (file: string): string => readFileSync(join(fixturesDir, file), 'utf8');
   const cases = (file: string): Case[] => (JSON.parse(read(file)) as { cases: Case[] }).cases;
   const fixturesSha256: Record<string, string> = {};
-  for (const f of FIXTURE_FILES) fixturesSha256[f] = createHash('sha256').update(read(f)).digest('hex');
+  for (const f of FIXTURE_FILES)
+    fixturesSha256[f] = createHash('sha256').update(read(f)).digest('hex');
 
   const validateResults = cases('validate.json').map((c) => {
     const r = validate(c.input['ring'] as number[][]);
@@ -69,21 +85,40 @@ export function buildResults(fixturesDir: string, gitSha: string, packageVersion
     const v = validate(c.input['ring'] as Pt[]);
     if (!v.ok) return failure(c.id, v);
     const r = cut(v.polygon, c.input['line'] as GridLine, minArea(c.input));
-    return r.ok ? { id: c.id, ok: true, pieces: r.pieces.map(polygon), parent: polygon(r.parent), inserted: points(r.inserted) } : failure(c.id, r);
+    return r.ok
+      ? {
+          id: c.id,
+          ok: true,
+          pieces: r.pieces.map(polygon),
+          parent: polygon(r.parent),
+          inserted: points(r.inserted),
+        }
+      : failure(c.id, r);
   });
 
   const planResults = cases('split-plan.json').map((c) => {
     const v = validate(c.input['ring'] as Pt[]);
     if (!v.ok) return failure(c.id, v);
     const r = splitPlan(v.polygon, c.input['lines'] as GridLine[], minArea(c.input));
-    return r.ok ? { id: c.id, ok: true, pieces: r.pieces.map(polygon), parent: polygon(r.parent), inserted: points(r.inserted) } : failure(c.id, r);
+    return r.ok
+      ? {
+          id: c.id,
+          ok: true,
+          pieces: r.pieces.map(polygon),
+          parent: polygon(r.parent),
+          inserted: points(r.inserted),
+        }
+      : failure(c.id, r);
   });
 
   const divideResults = cases('divide.json').map((c) => {
     const v = validate(c.input['ring'] as Pt[]);
     if (!v.ok) return failure(c.id, v);
     const angle = typeof c.input['angleDeg'] === 'number' ? { angleDeg: c.input['angleDeg'] } : {};
-    const r = divideByArea(v.polygon, c.input['target'] as DivideTarget, { ...angle, ...minArea(c.input) });
+    const r = divideByArea(v.polygon, c.input['target'] as DivideTarget, {
+      ...angle,
+      ...minArea(c.input),
+    });
     return r.ok
       ? {
           id: c.id,
@@ -108,7 +143,10 @@ export function buildResults(fixturesDir: string, gitSha: string, packageVersion
     }
     const lines = c.input['lines'] as GridLine[];
     const target = c.input['targetId'] as string;
-    const r = lines.length === 1 ? cutInSet(set, target, lines[0] as GridLine, minArea(c.input)) : splitPlanInSet(set, target, lines, minArea(c.input));
+    const r =
+      lines.length === 1
+        ? cutInSet(set, target, lines[0] as GridLine, minArea(c.input))
+        : splitPlanInSet(set, target, lines, minArea(c.input));
     if (!r.ok) return failure(c.id, r);
     return {
       id: c.id,
@@ -116,7 +154,11 @@ export function buildResults(fixturesDir: string, gitSha: string, packageVersion
       pieces: r.pieces.map(polygon),
       parent: polygon(r.parent),
       inserted: points(r.inserted),
-      neighbours: r.neighbours.map((n) => ({ id: n.id, ...polygon(n.polygon), changed: r.changed.includes(n.id) })),
+      neighbours: r.neighbours.map((n) => ({
+        id: n.id,
+        ...polygon(n.polygon),
+        changed: r.changed.includes(n.id),
+      })),
     };
   });
 
@@ -124,7 +166,13 @@ export function buildResults(fixturesDir: string, gitSha: string, packageVersion
     const grid = c.input['grid'] as Pt;
     const lonLat = fromGrid(grid);
     const again = toGrid(lonLat) ?? [Number.NaN, Number.NaN];
-    return { id: c.id, ok: again[0] === grid[0] && again[1] === grid[1], grid, lonLat, gridAgain: again };
+    return {
+      id: c.id,
+      ok: again[0] === grid[0] && again[1] === grid[1],
+      grid,
+      lonLat,
+      gridAgain: again,
+    };
   });
 
   return {
@@ -144,6 +192,9 @@ export function buildResults(fixturesDir: string, gitSha: string, packageVersion
 
 /** Pretty JSON with every [x, y] pair on one line. */
 export function serialise(results: unknown): string {
-  const text = JSON.stringify(results, null, 2).replace(/\[\s+(-?[0-9.e+-]+),\s+(-?[0-9.e+-]+)\s+\]/g, '[$1, $2]');
+  const text = JSON.stringify(results, null, 2).replace(
+    /\[\s+(-?[0-9.e+-]+),\s+(-?[0-9.e+-]+)\s+\]/g,
+    '[$1, $2]',
+  );
   return `${text}\n`;
 }

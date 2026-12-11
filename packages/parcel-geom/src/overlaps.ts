@@ -10,7 +10,16 @@
  * the same side.
  */
 import { at, comparePoints, samePoint, type GridPoint } from './grid.ts';
-import { dot, qFromGrid, locate, onSegment, properlyCross, qMid, qOrient, type QPoint } from './predicates.ts';
+import {
+  dot,
+  qFromGrid,
+  locate,
+  onSegment,
+  properlyCross,
+  qMid,
+  qOrient,
+  type QPoint,
+} from './predicates.ts';
 import { vertices, type ValidPolygon } from './validate.ts';
 
 interface Box {
@@ -90,7 +99,8 @@ function sharedEdgeSameDirection(e: SubEdge, ring: readonly GridPoint[]): boolea
 export function ringsOverlap(a: readonly GridPoint[], b: readonly GridPoint[]): boolean {
   const ba = box(a);
   const bb = box(b);
-  if (ba.maxX <= bb.minX || bb.maxX <= ba.minX || ba.maxY <= bb.minY || bb.maxY <= ba.minY) return false;
+  if (ba.maxX <= bb.minX || bb.maxX <= ba.minX || ba.maxY <= bb.minY || bb.maxY <= ba.minY)
+    return false;
   if (anyProperCrossing(a, b)) return true;
   for (const e of subEdges(a, b)) {
     const loc = locate(e.mid, b);

@@ -11,7 +11,16 @@
  *    snapping; nothing invalid is ever returned.
  */
 import { ringArea2 } from './area.ts';
-import { at, comparePoints, compareRings, inExtent, isGridPoint, samePoint, type GridLine, type GridPoint } from './grid.ts';
+import {
+  at,
+  comparePoints,
+  compareRings,
+  inExtent,
+  isGridPoint,
+  samePoint,
+  type GridLine,
+  type GridPoint,
+} from './grid.ts';
 import { ringCovers, ringsOverlap } from './overlaps.ts';
 import {
   dot,
@@ -64,11 +73,15 @@ function chordFail(reason: ChordReason, detail: string): ChordResult {
 /** Compute the chord of `line` through the simple counter-clockwise open ring. */
 export function chordOf(ring: readonly GridPoint[], line: GridLine): ChordResult {
   const [a, b] = line;
-  if (!isGridPoint(a) || !isGridPoint(b)) return chordFail('non-integer-coordinate', 'line endpoints must be grid points');
-  if (!inExtent(a) || !inExtent(b)) return chordFail('out-of-extent', 'line endpoint outside the grid extent');
+  if (!isGridPoint(a) || !isGridPoint(b))
+    return chordFail('non-integer-coordinate', 'line endpoints must be grid points');
+  if (!inExtent(a) || !inExtent(b))
+    return chordFail('out-of-extent', 'line endpoint outside the grid extent');
   if (samePoint(a, b)) return chordFail('cut-degenerate-line', 'line endpoints are equal');
-  if (locatePoint(a, ring) === 'inside') return chordFail('cut-endpoint-inside', 'first endpoint is inside the parcel');
-  if (locatePoint(b, ring) === 'inside') return chordFail('cut-endpoint-inside', 'second endpoint is inside the parcel');
+  if (locatePoint(a, ring) === 'inside')
+    return chordFail('cut-endpoint-inside', 'first endpoint is inside the parcel');
+  if (locatePoint(b, ring) === 'inside')
+    return chordFail('cut-endpoint-inside', 'second endpoint is inside the parcel');
 
   const hits = new Map<string, BoundaryPoint>();
   const addVertex = (index: number): void => {
@@ -113,9 +126,13 @@ export function chordOf(ring: readonly GridPoint[], line: GridLine): ChordResult
     const to = sorted[k + 1] as BoundaryPoint;
     if (locate(qMid(from.point, to.point), ring) === 'inside') chords.push({ from, to });
   }
-  if (chords.length === 0) return chordFail('cut-misses-parcel', 'line does not cross the parcel interior');
+  if (chords.length === 0)
+    return chordFail('cut-misses-parcel', 'line does not cross the parcel interior');
   if (chords.length > 1) {
-    return chordFail('cut-more-than-two-pieces', `line crosses the parcel interior ${chords.length} times`);
+    return chordFail(
+      'cut-more-than-two-pieces',
+      `line crosses the parcel interior ${chords.length} times`,
+    );
   }
   return { ok: true, chord: chords[0] as Chord };
 }
@@ -162,7 +179,11 @@ function halfPlane(x: bigint, y: bigint): number {
  * counter-clockwise open ring; chords come from chordOf() on that ring and are
  * pairwise distinct.
  */
-export function arrange(ring: readonly GridPoint[], chords: readonly Chord[], minArea2: bigint): ArrangeResult {
+export function arrange(
+  ring: readonly GridPoint[],
+  chords: readonly Chord[],
+  minArea2: bigint,
+): ArrangeResult {
   const nodes: Node[] = [];
   const index = new Map<string, number>();
   const nodeOf = (q: QPoint): number => {
@@ -229,7 +250,8 @@ export function arrange(ring: readonly GridPoint[], chords: readonly Chord[], mi
   };
   for (let k = 0; k < boundary.length; k++) addEdge(at(boundary, k), at(boundary, k + 1), true);
   for (const list of chordNodes) {
-    for (let k = 0; k + 1 < list.length; k++) addEdge(list[k] as number, list[k + 1] as number, false);
+    for (let k = 0; k + 1 < list.length; k++)
+      addEdge(list[k] as number, list[k + 1] as number, false);
   }
   const halfCount = origin.length;
   const dest = (h: number): number => origin[h ^ 1] as number;
@@ -239,7 +261,8 @@ export function arrange(ring: readonly GridPoint[], chords: readonly Chord[], mi
   const position = new Array<number>(halfCount).fill(0);
   for (const list of outgoing) {
     const dirs = new Map<number, [bigint, bigint]>();
-    for (const h of list) dirs.set(h, direction((nodes[origin[h] as number] as Node).q, (nodes[dest(h)] as Node).q));
+    for (const h of list)
+      dirs.set(h, direction((nodes[origin[h] as number] as Node).q, (nodes[dest(h)] as Node).q));
     list.sort((h1, h2) => {
       const [x1, y1] = dirs.get(h1) as [bigint, bigint];
       const [x2, y2] = dirs.get(h2) as [bigint, bigint];
@@ -268,12 +291,14 @@ export function arrange(ring: readonly GridPoint[], chords: readonly Chord[], mi
       visited[e] = 1;
       face.push(origin[e] as number);
       e = next(e);
-      if (outer[e] || face.length > halfCount) return snapFail('internal: face walk left the parcel');
+      if (outer[e] || face.length > halfCount)
+        return snapFail('internal: face walk left the parcel');
     } while (e !== h);
     faces.push(face);
   }
   const edgeCount = halfCount / 2;
-  if (faces.length !== edgeCount - nodes.length + 1) return snapFail('internal: face count mismatch');
+  if (faces.length !== edgeCount - nodes.length + 1)
+    return snapFail('internal: face count mismatch');
 
   const parentResult = validate(boundary.map((id) => (nodes[id] as Node).grid));
   if (!parentResult.ok) return snapFail(`parcel with inserted vertices: ${parentResult.detail}`);
@@ -294,7 +319,8 @@ export function arrange(ring: readonly GridPoint[], chords: readonly Chord[], mi
     sum += ringArea2(ri);
     if (!ringCovers(parentRing, ri)) return snapFail(`piece ${i} leaves the parcel after snapping`);
     for (let j = i + 1; j < rings.length; j++) {
-      if (ringsOverlap(ri, rings[j] as GridPoint[])) return snapFail(`pieces ${i} and ${j} overlap after snapping`);
+      if (ringsOverlap(ri, rings[j] as GridPoint[]))
+        return snapFail(`pieces ${i} and ${j} overlap after snapping`);
     }
   }
   if (sum !== ringArea2(parentRing)) return snapFail('piece areas do not add up after snapping');
@@ -343,7 +369,10 @@ function snapFail(detail: string): ArrangeResult {
 
 /** Convert a minimum area in mm² to the doubled-area threshold (pieces need area2 >= this). */
 export function minArea2Of(minAreaMm2: number | undefined, fallback: number): bigint {
-  const v = minAreaMm2 !== undefined && Number.isFinite(minAreaMm2) && minAreaMm2 >= 0 ? minAreaMm2 : fallback;
+  const v =
+    minAreaMm2 !== undefined && Number.isFinite(minAreaMm2) && minAreaMm2 >= 0
+      ? minAreaMm2
+      : fallback;
   const doubled = Math.ceil(2 * v);
   // 2 * v overflows to Infinity only for huge minimums; any piece is then too small.
   return Number.isFinite(doubled) ? BigInt(doubled) : 2n * BigInt(Math.ceil(v));

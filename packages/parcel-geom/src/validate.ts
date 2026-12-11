@@ -59,7 +59,8 @@ export function validate(input: readonly (readonly number[])[]): ValidateResult 
   }
   for (let i = 0; i < raw.length; i++) {
     const p = raw[i] as GridPoint;
-    if (!inExtent(p)) return fail('out-of-extent', `point ${i} ${fmt(p)} is outside the grid extent`);
+    if (!inExtent(p))
+      return fail('out-of-extent', `point ${i} ${fmt(p)} is outside the grid extent`);
   }
 
   const pts = openRing(raw);
@@ -70,8 +71,10 @@ export function validate(input: readonly (readonly number[])[]): ValidateResult 
     if (samePoint(distinct[i - 1] as GridPoint, distinct[i] as GridPoint)) repeated ??= distinct[i];
     else distinctCount++;
   }
-  if (distinctCount < 3) return fail('too-few-vertices', `${distinctCount} distinct vertices, at least 3 needed`);
-  if (repeated !== undefined) return fail('duplicate-vertex', `vertex ${fmt(repeated)} occurs more than once`);
+  if (distinctCount < 3)
+    return fail('too-few-vertices', `${distinctCount} distinct vertices, at least 3 needed`);
+  if (repeated !== undefined)
+    return fail('duplicate-vertex', `vertex ${fmt(repeated)} occurs more than once`);
 
   if (allCollinear(pts)) return fail('zero-area', 'all vertices are collinear');
 
@@ -88,7 +91,8 @@ function openRing(raw: readonly GridPoint[]): GridPoint[] {
     const last = pts[pts.length - 1];
     if (last === undefined || !samePoint(last, p)) pts.push(p);
   }
-  while (pts.length > 1 && samePoint(pts[0] as GridPoint, pts[pts.length - 1] as GridPoint)) pts.pop();
+  while (pts.length > 1 && samePoint(pts[0] as GridPoint, pts[pts.length - 1] as GridPoint))
+    pts.pop();
   return pts;
 }
 

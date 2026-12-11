@@ -67,8 +67,12 @@ function absBig(v: bigint): bigint {
 export function divideToleranceMm2(polygon: ValidPolygon): number {
   const ring = vertices(polygon);
   let perimeter = 0;
-  for (let i = 0; i < ring.length; i++) perimeter += Math.sqrt(Number(dist2(at(ring, i), at(ring, i + 1))));
-  return Math.max(GRID.divideToleranceFloorMm2, Math.ceil(perimeter * GRID.divideTolerancePerimeterFactorMm));
+  for (let i = 0; i < ring.length; i++)
+    perimeter += Math.sqrt(Number(dist2(at(ring, i), at(ring, i + 1))));
+  return Math.max(
+    GRID.divideToleranceFloorMm2,
+    Math.ceil(perimeter * GRID.divideTolerancePerimeterFactorMm),
+  );
 }
 
 /** Primitive integer direction for an angle, exact for multiples of 90 degrees. */
@@ -156,7 +160,10 @@ function makeSweep(polygon: ValidPolygon, dx: bigint, dy: bigint): Sweep {
     maxX = Math.max(maxX, p[0]);
     maxY = Math.max(maxY, p[1]);
   }
-  const centre: [bigint, bigint] = [BigInt(Math.floor((minX + maxX) / 2)), BigInt(Math.floor((minY + maxY) / 2))];
+  const centre: [bigint, bigint] = [
+    BigInt(Math.floor((minX + maxX) / 2)),
+    BigInt(Math.floor((minY + maxY) / 2)),
+  ];
   const len = Math.sqrt(Number(dx * dx + dy * dy));
   const reach = BigInt(Math.ceil((Math.hypot(maxX - minX, maxY - minY) + 2) / len) + 1);
   return { polygon, dx, dy, kMin, kMax, lowVertex, centre, reach };
@@ -193,16 +200,25 @@ function probe(sw: Sweep, k: bigint, lo: bigint, hi: bigint): Probe {
     const r = cut(sw.polygon, line, { minAreaMm2: 0 });
     if (r.ok) {
       const low = r.pieces.find((p) => p.ring.some((v) => samePoint(v, sw.lowVertex)));
-      if (low === undefined) return { ok: false, reason: 'cut-snap-invalid', detail: 'internal: low piece not found' };
+      if (low === undefined)
+        return { ok: false, reason: 'cut-snap-invalid', detail: 'internal: low piece not found' };
       return { ok: true, k: kk, low2: area2(low), line };
     }
     if (r.reason === 'cut-more-than-two-pieces') {
-      return { ok: false, reason: 'divide-angle-not-possible', detail: 'a cut at this angle crosses the parcel more than once' };
+      return {
+        ok: false,
+        reason: 'divide-angle-not-possible',
+        detail: 'a cut at this angle crosses the parcel more than once',
+      };
     }
     last = r;
   }
   const why = last !== undefined && !last.ok ? `${last.reason}: ${last.detail}` : 'no offset left';
-  return { ok: false, reason: 'cut-snap-invalid', detail: `no workable cut near offset ${k} (${why})` };
+  return {
+    ok: false,
+    reason: 'cut-snap-invalid',
+    detail: `no workable cut near offset ${k} (${why})`,
+  };
 }
 
 /** Bisection for the offset whose low-side doubled area is closest to target2. */
@@ -224,15 +240,26 @@ function solve(sw: Sweep, target2: bigint): Probe {
     }
   }
   if (loProbe === undefined && hiProbe === undefined) {
-    return { ok: false, reason: 'divide-tolerance-not-met', detail: 'parcel too narrow in this direction' };
+    return {
+      ok: false,
+      reason: 'divide-tolerance-not-met',
+      detail: 'parcel too narrow in this direction',
+    };
   }
   if (loProbe === undefined || !loProbe.ok) return hiProbe as Probe;
   if (hiProbe === undefined || !hiProbe.ok) return loProbe;
   return absBig(hiProbe.low2 - target2) < absBig(loProbe.low2 - target2) ? hiProbe : loProbe;
 }
 
-export function divideByArea(polygon: ValidPolygon, target: DivideTarget, options: DivideOptions = {}): DivideResult {
-  const dir = options.angleDeg === undefined ? defaultDirection(polygon) : directionForAngle(options.angleDeg);
+export function divideByArea(
+  polygon: ValidPolygon,
+  target: DivideTarget,
+  options: DivideOptions = {},
+): DivideResult {
+  const dir =
+    options.angleDeg === undefined
+      ? defaultDirection(polygon)
+      : directionForAngle(options.angleDeg);
   if (dir === undefined) return fail('divide-invalid-angle', 'angle must be a finite number');
   const sw = makeSweep(polygon, dir[0], dir[1]);
   const total2 = area2(polygon);
@@ -250,12 +277,26 @@ export function divideByArea(polygon: ValidPolygon, target: DivideTarget, option
       const p = solve(sw, target2);
       if (!p.ok) return p;
       if (absBig(p.low2 - target2) > tol2) {
-        return fail('divide-tolerance-not-met', `closest piece is ${absBig(p.low2 - target2)} doubled mm² off`);
+        return fail(
+          'divide-tolerance-not-met',
+          `closest piece is ${absBig(p.low2 - target2)} doubled mm² off`,
+        );
       }
       const r = cut(polygon, p.line, minArea);
-      if (!r.ok) return r.reason === 'piece-below-minimum-area' ? fail(r.reason, r.detail) : fail('cut-snap-invalid', r.detail);
+      if (!r.ok)
+        return r.reason === 'piece-below-minimum-area'
+          ? fail(r.reason, r.detail)
+          : fail('cut-snap-invalid', r.detail);
       const pieces = sweepOrder(sw, r.pieces);
-      return { ok: true, pieces, lines: [p.line], inserted: r.inserted, parent: r.parent, targetsMm2: [t], toleranceMm2 };
+      return {
+        ok: true,
+        pieces,
+        lines: [p.line],
+        inserted: r.inserted,
+        parent: r.parent,
+        targetsMm2: [t],
+        toleranceMm2,
+      };
     }
     case 'equal-parts': {
       const n = target.parts;
@@ -269,14 +310,16 @@ export function divideByArea(polygon: ValidPolygon, target: DivideTarget, option
         const cumulative2 = floorDiv(2n * i * total2 + parts, 2n * parts);
         const p = solve(sw, cumulative2);
         if (!p.ok) return p;
-        if (p.k <= previous) return fail('divide-tolerance-not-met', 'parts too small for the cut resolution');
+        if (p.k <= previous)
+          return fail('divide-tolerance-not-met', 'parts too small for the cut resolution');
         previous = p.k;
         lines.push(p.line);
       }
       const r = splitPlan(polygon, lines, minArea);
       if (!r.ok) {
         const reason = r.reason === 'plan-line-invalid' ? r.lineReason : r.reason;
-        if (reason === 'cut-more-than-two-pieces') return fail('divide-angle-not-possible', r.detail);
+        if (reason === 'cut-more-than-two-pieces')
+          return fail('divide-angle-not-possible', r.detail);
         if (reason === 'piece-below-minimum-area') return fail(reason, r.detail);
         return fail('cut-snap-invalid', r.detail);
       }
@@ -299,7 +342,10 @@ export function divideByArea(polygon: ValidPolygon, target: DivideTarget, option
     }
     default: {
       const never: never = target;
-      return fail('divide-invalid-target', `unknown mode ${String((never as { mode: unknown }).mode)}`);
+      return fail(
+        'divide-invalid-target',
+        `unknown mode ${String((never as { mode: unknown }).mode)}`,
+      );
     }
   }
 }
