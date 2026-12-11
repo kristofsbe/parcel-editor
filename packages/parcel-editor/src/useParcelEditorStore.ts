@@ -17,12 +17,13 @@ import {
   type EditorState,
   type Outcome,
   type ParcelEditorValue,
+  type ParcelEditorValueInput,
   type Refusal,
 } from './state/index.ts';
 
 export interface ParcelEditorStoreOptions {
-  readonly value?: ParcelEditorValue;
-  readonly defaultValue?: ParcelEditorValue;
+  readonly value?: ParcelEditorValueInput;
+  readonly defaultValue?: ParcelEditorValueInput;
   readonly onChange?: (value: ParcelEditorValue) => void;
 }
 
@@ -61,7 +62,10 @@ function storeReducer(store: Store, command: Command): Store {
   };
 }
 
-function initStore(value: ParcelEditorValue | undefined): { store: Store; error: Refusal | null } {
+function initStore(value: ParcelEditorValueInput | undefined): {
+  store: Store;
+  error: Refusal | null;
+} {
   const parsed = value === undefined ? undefined : fromValue(value);
   const state = createEditorState(parsed?.ok ? parsed.document : undefined);
   return {

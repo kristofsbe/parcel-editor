@@ -56,7 +56,7 @@ describe('WebGL2 in the test browser', () => {
   });
 
   test('MapLibre renders a map and the pixels read back', async ({ annotate }) => {
-    configureMapLibreWorker();
+    await configureMapLibreWorker();
     const container = document.createElement('div');
     container.style.width = '256px';
     container.style.height = '256px';

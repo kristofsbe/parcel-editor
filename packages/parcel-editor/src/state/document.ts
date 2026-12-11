@@ -5,7 +5,7 @@ import type { EditorDocument, Refusal } from './types.ts';
 
 export const EMPTY_DOCUMENT: EditorDocument = Object.freeze({ parcels: Object.freeze([]) });
 
-/** Undefined when the document holds unique ids, valid polygons, no overlaps and no parcel below the minimum area. */
+/** Undefined when the document holds unique ids, non-blank names, valid polygons, no overlaps and no parcel below the minimum area. */
 export function checkDocument(doc: EditorDocument): Refusal | undefined {
   const fail = (reason: Refusal['reason'], detail: string): Refusal => ({
     ok: false,
@@ -25,6 +25,7 @@ export function checkDocument(doc: EditorDocument): Refusal | undefined {
     if (typeof p.name !== 'string' || typeof p.description !== 'string') {
       return fail('value-invalid', `parcel ${p.id}: name and description must be strings`);
     }
+    if (p.name.trim() === '') return fail('invalid-name', `parcel ${p.id}: the name is empty`);
     if (p.parentId !== undefined && typeof p.parentId !== 'string') {
       return fail('value-invalid', `parcel ${p.id}: parentId must be a string`);
     }

@@ -59,6 +59,10 @@ export const UI = {
   colArea: 'Area (measured)',
   colDeclared: 'Declared area (m²)',
   colSelect: 'Select',
+  // draft: needs Gemini pass
+  /** A parcel in accessible names; the position is added when another parcel has the same name. */
+  parcelRef: (name: string, position: number | null): string =>
+    position === null ? name : `${name} (parcel ${position})`,
   nameOf: (name: string): string => `Name of ${name}`,
   declaredOf: (name: string): string => `Declared area of ${name} in m²`,
   select: 'Select',

@@ -30,6 +30,15 @@ export interface ParcelEditorValue {
   readonly features: readonly ParcelFeature[];
 }
 
+/**
+ * What `value` and `defaultValue` accept: the same, except that a feature id
+ * may also be a number (RFC 7946). The editor reports it back as a string.
+ */
+export interface ParcelEditorValueInput {
+  readonly type: 'FeatureCollection';
+  readonly features: readonly (Omit<ParcelFeature, 'id'> & { readonly id: string | number })[];
+}
+
 export const EMPTY_VALUE: ParcelEditorValue = Object.freeze({
   type: 'FeatureCollection',
   features: Object.freeze([]),
@@ -58,7 +67,12 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
-/** Parse and check a value (also untrusted JSON). Polygons are validated and snapped to the grid. */
+/**
+ * Parse and check a value (also untrusted JSON). Polygons are validated and
+ * snapped to the grid. Numeric feature ids become strings. A blank name is
+ * refused ('invalid-name'), as it is when typed in the editor; names are not
+ * trimmed or otherwise changed.
+ */
 export function fromValue(value: unknown): FromValueResult {
   const fail = (reason: Refusal['reason'], detail: string): Refusal => ({
     ok: false,
@@ -76,9 +90,13 @@ export function fromValue(value: unknown): FromValueResult {
   for (const [i, f] of (value['features'] as unknown[]).entries()) {
     if (!isRecord(f) || f['type'] !== 'Feature')
       return fail('value-invalid', `feature ${i} is not a Feature`);
-    const id = f['id'];
+    // RFC 7946 allows string or number ids; the editor keeps ids as strings.
+    // A number becomes its JavaScript string form (1 -> "1"), so onChange
+    // reports "1" and the host's value with 1 still matches the document.
+    const rawId = f['id'];
+    const id = typeof rawId === 'number' && Number.isFinite(rawId) ? String(rawId) : rawId;
     if (typeof id !== 'string' || id === '')
-      return fail('value-invalid', `feature ${i}: id must be a non-empty string`);
+      return fail('value-invalid', `feature ${i}: id must be a non-empty string or a number`);
     const props = f['properties'];
     if (!isRecord(props)) return fail('value-invalid', `feature ${id}: properties missing`);
     const { name, description, parentId, declaredAreaMm2 } = props;

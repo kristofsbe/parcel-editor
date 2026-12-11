@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 // on keyboard focus; text colours have at least 4.5:1 contrast on white.
 const focus =
   'pe:focus-visible:outline-3 pe:focus-visible:outline-offset-2 pe:focus-visible:outline-blue-700';
+const fieldsetBox = 'pe:m-0 pe:flex pe:rounded pe:border pe:border-solid pe:border-gray-300 pe:p-2';
 export const css = {
   button: `pe:inline-flex pe:items-center pe:gap-1 pe:rounded pe:border pe:border-solid pe:border-gray-500 pe:bg-white pe:px-3 pe:py-1.5 pe:text-sm pe:font-medium pe:text-gray-900 pe:cursor-pointer pe:hover:bg-gray-100 pe:aria-disabled:cursor-not-allowed pe:aria-disabled:text-gray-500 pe:aria-disabled:bg-gray-50 pe:aria-pressed:bg-blue-50 pe:aria-pressed:border-blue-700 ${focus}`,
   primary: `pe:inline-flex pe:items-center pe:gap-1 pe:rounded pe:border pe:border-solid pe:border-blue-800 pe:bg-blue-700 pe:px-3 pe:py-1.5 pe:text-sm pe:font-semibold pe:text-white pe:cursor-pointer pe:hover:bg-blue-800 pe:aria-disabled:cursor-not-allowed pe:aria-disabled:bg-gray-500 pe:aria-disabled:border-gray-600 ${focus}`,
@@ -22,8 +23,8 @@ export const css = {
   td: 'pe:border-0 pe:border-b pe:border-solid pe:border-gray-200 pe:px-2 pe:py-1 pe:align-middle',
   caption: 'pe:text-left pe:text-sm pe:font-semibold pe:pb-1',
   row: 'pe:flex pe:flex-wrap pe:items-end pe:gap-2',
-  fieldset:
-    'pe:m-0 pe:flex pe:flex-col pe:gap-2 pe:rounded pe:border pe:border-solid pe:border-gray-300 pe:p-2',
+  fieldset: `${fieldsetBox} pe:flex-col pe:gap-2`,
+  fieldsetRow: `${fieldsetBox} pe:flex-row pe:flex-wrap pe:gap-3`,
   legend: 'pe:px-1 pe:text-sm pe:font-semibold pe:text-gray-900',
   srOnly: 'pe:sr-only',
 };

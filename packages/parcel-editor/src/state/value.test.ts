@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vite-plus/test';
 import { createEditorState, reduce } from './reduce.ts';
 import { lField, line, m, parcel, polygon, rect, run, stateWith } from './test/fixtures.ts';
 import type { EditorDocument, Parcel } from './types.ts';
+import { documentsEqual } from './document.ts';
 import { EMPTY_VALUE, fromValue, toValue } from './value.ts';
 
 function roundTrip(doc: EditorDocument): void {
@@ -64,6 +65,53 @@ describe('value adapter', () => {
       features: [{ ...good.features[0], geometry: toGeoJson(rect(0, 0, 0.5, 0.5)) }],
     };
     expect(fromValue(tiny)).toMatchObject({ ok: false, reason: 'below-minimum-area' });
+    for (const id of [null, '', true, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const badId = { ...good, features: [{ ...good.features[0], id }] };
+      expect(fromValue(badId)).toMatchObject({ ok: false, reason: 'value-invalid' });
+    }
+  });
+
+  test('numeric feature ids (RFC 7946) load as their JavaScript string form', () => {
+    const good = toValue(
+      stateWith(parcel('1', rect(0, 0, 50, 40)), parcel('2.5', rect(50, 0, 100, 40))),
+    );
+    const numeric = {
+      ...good,
+      features: good.features.map((f, i) => ({ ...f, id: [1, 2.5][i] })),
+    };
+    const back = fromValue(JSON.parse(JSON.stringify(numeric)));
+    if (!back.ok) throw new Error(back.detail);
+    expect(back.document.parcels.map((p) => p.id)).toEqual(['1', '2.5']);
+    // The value the editor reports (string ids) describes the same document.
+    const again = fromValue(toValue(back));
+    if (!again.ok) throw new Error(again.detail);
+    expect(documentsEqual(again.document, back.document)).toBe(true);
+    expect(fromValue({ ...good, features: [{ ...good.features[0], id: 0 }] })).toMatchObject({
+      ok: true,
+      document: { parcels: [{ id: '0' }] },
+    });
+    // 1 and "1" are the same id.
+    const clash = { ...good, features: [good.features[0], { ...good.features[1], id: 1 }] };
+    expect(fromValue(clash)).toMatchObject({ ok: false, reason: 'duplicate-parcel-id' });
+  });
+
+  test('a blank name is refused like a blank name typed in the editor', () => {
+    const good = toValue(stateWith(parcel('a', rect(0, 0, 50, 40), 'Field')));
+    const named = (name: string) => ({
+      ...good,
+      features: [{ ...good.features[0], properties: { ...good.features[0]?.properties, name } }],
+    });
+    for (const name of ['', ' ', '\t\n']) {
+      expect(fromValue(named(name))).toMatchObject({ ok: false, reason: 'invalid-name' });
+    }
+    // Names are kept as given, surrounding spaces included.
+    expect(fromValue(named(' Field '))).toMatchObject({
+      ok: true,
+      document: { parcels: [{ name: ' Field ' }] },
+    });
+    const blank: EditorDocument = { parcels: [parcel('a', rect(0, 0, 50, 40), '')] };
+    const r = reduce(createEditorState(), { type: 'load', document: blank });
+    expect(r.outcome).toMatchObject({ ok: false, reason: 'invalid-name' });
   });
 
   test('load replaces the document and clears history; a bad document is refused', () => {
