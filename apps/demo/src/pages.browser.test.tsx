@@ -21,6 +21,7 @@ import SetWorkspace, { type MapServices } from './components/SetWorkspace.tsx';
 import type { Geocoder, Place } from './geocode.ts';
 import { browserStore, SETS_KEY } from './store/browserStore.ts';
 import { SAMPLE_NAME, sampleValue } from './store/sample.ts';
+import { ParcelStoreContext, type DemoStore } from './store/useParcelStore.ts';
 
 let unmount: (() => void) | undefined;
 
@@ -31,7 +32,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-function renderAt(path: string, services: MapServices = {}): void {
+function renderAt(path: string, services: MapServices = {}, store?: DemoStore): void {
   const root = createRootRoute({ component: () => <Outlet /> });
   const list = createRoute({ getParentRoute: () => root, path: '/', component: ParcelSetsPage });
   const edit = createRoute({
@@ -49,9 +50,14 @@ function renderAt(path: string, services: MapServices = {}): void {
   const host = document.createElement('main');
   document.body.append(host);
   const reactRoot = createRoot(host);
+  const tree = <RouterProvider router={router} />;
   reactRoot.render(
     <StrictMode>
-      <RouterProvider router={router} />
+      {store === undefined ? (
+        tree
+      ) : (
+        <ParcelStoreContext.Provider value={store}>{tree}</ParcelStoreContext.Provider>
+      )}
     </StrictMode>,
   );
   unmount = () => {
@@ -290,5 +296,23 @@ describe('edit page', () => {
       .element(page.getByText('There is no parcel set with this id in this browser.'))
       .toBeVisible();
     await expect.element(page.getByRole('link', { name: 'All parcel sets' })).toBeVisible();
+  });
+
+  test('makes the set name read-only with a note when the store cannot rename sets (REST mode)', async () => {
+    const id = await seedSample();
+    const base = browserStore();
+    const restLike: DemoStore = {
+      ...base,
+      canRenameSet: false,
+    };
+    renderAt(`/edit/${id}`, {}, restLike);
+    const input = page.getByRole('textbox', { name: 'Set name' });
+    await expect.element(input).toHaveValue(SAMPLE_NAME);
+    await expect.element(input).toHaveAttribute('readonly');
+    await expect
+      .element(page.getByText('Dataset names cannot be changed on the server.'))
+      .toBeVisible();
+    await expect.element(page.getByText('All changes saved.')).toBeVisible();
+    expect(await violations()).toEqual([]);
   });
 });

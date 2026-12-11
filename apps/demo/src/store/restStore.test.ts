@@ -1190,4 +1190,223 @@ describe('REST ParcelStore adapter', () => {
       }
     }
   });
+
+  it('widening a saved parcel then cutting through the added strip applies PUT before POST /split', async () => {
+    const fake = createFakeService();
+    const store = createRestStore({ baseUrl: 'http://localhost:8080', fetch: fake.fetchMock });
+
+    const originalPoly = rect(0, 0, 100, 100);
+    const created = await store.create({
+      name: 'Widen Farm',
+      value: {
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            id: 'local-a',
+            geometry: toGeoJson(originalPoly),
+            properties: { name: 'West', description: '', parentId: null, declaredAreaMm2: null },
+          },
+        ],
+      },
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    const west = created.value.value.features[0]!;
+
+    // Widen West from x=0..100 to x=0..180, then cut at x=140 (inside the added strip 100..180).
+    const widenedPoly = rect(0, 0, 180, 100);
+    const cutLine: CutLine = [m(140, -10), m(140, 110)];
+    const localSplit = splitPlanInSet(
+      [{ id: String(west.id), polygon: widenedPoly }],
+      String(west.id),
+      [cutLine],
+      { minAreaMm2: 1_000_000 },
+    );
+    expect(localSplit.ok).toBe(true);
+    if (!localSplit.ok) return;
+
+    const pieceIds = ['p1', 'p2'];
+    const op: SplitOperation = {
+      kind: 'split',
+      parentId: String(west.id),
+      parentPolygon: widenedPoly,
+      pieceIds,
+      lines: [cutLine],
+    };
+
+    fake.requests.length = 0;
+    const saved = await store.save({
+      id: created.value.id,
+      name: 'Widen Farm',
+      value: {
+        type: 'FeatureCollection',
+        features: localSplit.pieces.map((poly, i) => ({
+          type: 'Feature' as const,
+          id: pieceIds[i]!,
+          geometry: toGeoJson(poly),
+          properties: {
+            name: `West.${i + 1}`,
+            description: '',
+            parentId: String(west.id),
+            declaredAreaMm2: null,
+          },
+        })),
+      },
+      baseRevision: 1,
+      operations: [op],
+    });
+    expect(saved.ok).toBe(true);
+    if (!saved.ok) return;
+
+    // PUT widens the parcel first (If-Match: "1" -> version 2), then POST /split uses If-Match: "2".
+    expect(fake.requests[0]).toMatchObject({
+      method: 'PUT',
+      path: `/datasets/${created.value.id}/parcels/${west.id}`,
+      headers: { 'if-match': '"1"' },
+    });
+    expect(fake.requests[1]).toMatchObject({
+      method: 'POST',
+      path: `/datasets/${created.value.id}/parcels/${west.id}/split`,
+      headers: { 'if-match': '"2"' },
+    });
+    expect(saved.value.value.features).toHaveLength(2);
+  });
+
+  it('widening a parcel into a shrinking neighbour then cutting through the added strip orders PUTs before split', async () => {
+    const fake = createFakeService();
+    const store = createRestStore({ baseUrl: 'http://localhost:8080', fetch: fake.fetchMock });
+
+    const created = await store.create({
+      name: 'Shared Edge Farm',
+      value: {
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            id: 'a',
+            geometry: toGeoJson(rect(0, 0, 100, 100)),
+            properties: { name: 'West', description: '', parentId: null, declaredAreaMm2: null },
+          },
+          {
+            type: 'Feature',
+            id: 'b',
+            geometry: toGeoJson(rect(100, 0, 200, 100)),
+            properties: { name: 'East', description: '', parentId: null, declaredAreaMm2: null },
+          },
+        ],
+      },
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    const [west, east] = created.value.value.features;
+    if (!west || !east) throw new Error('missing features');
+
+    // Move shared edge east from x=100 to x=150 (West widens to 0..150, East shrinks to 150..200),
+    // then cut West at x=125 (in the strip that used to belong to East).
+    const widenedWest = rect(0, 0, 150, 100);
+    const shrunkEast = rect(150, 0, 200, 100);
+    const cutLine: CutLine = [m(125, -10), m(125, 110)];
+    const localSplit = splitPlanInSet(
+      [
+        { id: String(west.id), polygon: widenedWest },
+        { id: String(east.id), polygon: shrunkEast },
+      ],
+      String(west.id),
+      [cutLine],
+      { minAreaMm2: 1_000_000 },
+    );
+    expect(localSplit.ok).toBe(true);
+    if (!localSplit.ok) return;
+
+    const pieceIds = ['p1', 'p2'];
+    fake.requests.length = 0;
+    const saved = await store.save({
+      id: created.value.id,
+      name: 'Shared Edge Farm',
+      value: {
+        type: 'FeatureCollection',
+        features: [
+          ...localSplit.pieces.map((poly, i) => ({
+            type: 'Feature' as const,
+            id: pieceIds[i]!,
+            geometry: toGeoJson(poly),
+            properties: {
+              name: `West.${i + 1}`,
+              description: '',
+              parentId: String(west.id),
+              declaredAreaMm2: null,
+            },
+          })),
+          {
+            type: 'Feature' as const,
+            id: String(east.id),
+            geometry: toGeoJson(shrunkEast),
+            properties: { name: 'East', description: '', parentId: null, declaredAreaMm2: null },
+          },
+        ],
+      },
+      baseRevision: 1,
+      operations: [
+        {
+          kind: 'split',
+          parentId: String(west.id),
+          parentPolygon: widenedWest,
+          pieceIds,
+          lines: [cutLine],
+        },
+      ],
+    });
+    expect(saved.ok).toBe(true);
+    if (!saved.ok) return;
+
+    // Order must be: shrink East (PUT) -> widen West (PUT) -> split West (POST).
+    expect(fake.requests.slice(0, 3).map((r) => `${r.method} ${r.path}`)).toEqual([
+      `PUT /datasets/${created.value.id}/parcels/${east.id}`,
+      `PUT /datasets/${created.value.id}/parcels/${west.id}`,
+      `POST /datasets/${created.value.id}/parcels/${west.id}/split`,
+    ]);
+    expect(saved.value.value.features).toHaveLength(3);
+  });
+
+  it('canRenameSet is false and save refuses dataset renames without pretending to save', async () => {
+    const fake = createFakeService();
+    const store = createRestStore({ baseUrl: 'http://localhost:8080', fetch: fake.fetchMock });
+    expect(store.canRenameSet).toBe(false);
+
+    const created = await store.create({
+      name: 'Original Name',
+      value: {
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            id: 'a',
+            geometry: toGeoJson(rect(0, 0, 100, 100)),
+            properties: { name: 'Field', description: '', parentId: null, declaredAreaMm2: null },
+          },
+        ],
+      },
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+
+    fake.requests.length = 0;
+    const renamed = await store.save({
+      id: created.value.id,
+      name: 'Pretend Renamed',
+      value: created.value.value,
+      baseRevision: 1,
+    });
+    expect(renamed.ok).toBe(false);
+    if (renamed.ok) return;
+    expect(renamed.error.code).toBe('invalid-name');
+    expect(renamed.error.message).toContain('cannot be changed on the server');
+    expect(fake.requests).toHaveLength(0);
+
+    // Reload still shows the original server dataset name.
+    const reloaded = await store.load(created.value.id);
+    expect(reloaded.ok).toBe(true);
+    if (reloaded.ok) expect(reloaded.value.name).toBe('Original Name');
+  });
 });

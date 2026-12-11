@@ -768,6 +768,8 @@ export function createRestStore(options: RestStoreOptions): RestParcelStore {
   }
 
   const store: RestParcelStore = {
+    canRenameSet: false,
+
     async getRules() {
       const res = await requestJson('/rules', { headers: { Accept: 'application/json' } });
       if (!res.ok) return res;
@@ -904,6 +906,9 @@ export function createRestStore(options: RestStoreOptions): RestParcelStore {
       if (cached.revision !== input.baseRevision) {
         return fail('conflict', TEXT.storage.conflict);
       }
+      if (input.name.trim() !== cached.name) {
+        return fail('invalid-name', TEXT.edit.nameReadOnly);
+      }
 
       const targetParcels = checked.parcels;
       const operations = input.operations ?? [];
@@ -912,11 +917,130 @@ export function createRestStore(options: RestStoreOptions): RestParcelStore {
       const localToServerId = new Map<string, string>();
       const applied: string[] = [];
 
+      const deleteParcel = async (victim: CachedParcel): Promise<StoreResult<null>> => {
+        const delRes = await requestJson(
+          `/datasets/${encodedDatasetId}/parcels/${encodeURIComponent(victim.id)}`,
+          {
+            method: 'DELETE',
+            headers: { 'If-Match': victim.etag },
+          },
+        );
+        if (!delRes.ok) {
+          if (applied.length > 0) await fetchDatasetSnapshot(input.id);
+          return { ok: false, error: withPartialFailureContext(delRes.error, applied) };
+        }
+        serverParcels.delete(victim.id);
+        applied.push(`deleted ${victim.name}`);
+        return ok(null);
+      };
+
+      const putParcel = async (
+        server: CachedParcel,
+        parcel: Parcel,
+      ): Promise<StoreResult<CachedParcel>> => {
+        const putRes = await requestJson(
+          `/datasets/${encodedDatasetId}/parcels/${encodeURIComponent(server.id)}`,
+          {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/geo+json',
+              Accept: 'application/geo+json, application/json',
+              'If-Match': server.etag,
+            },
+            body: JSON.stringify(toParcelInput(parcel)),
+          },
+        );
+        if (!putRes.ok) {
+          if (applied.length > 0) await fetchDatasetSnapshot(input.id);
+          return { ok: false, error: withPartialFailureContext(putRes.error, applied) };
+        }
+        if (!isServerParcel(putRes.value.body)) {
+          if (applied.length > 0) await fetchDatasetSnapshot(input.id);
+          return fail('unavailable', 'Unexpected parcel payload from parcel-service.');
+        }
+        const updated = toCachedParcel(putRes.value.body, putRes.value.response);
+        serverParcels.set(updated.id, updated);
+        applied.push(`updated ${updated.name}`);
+        return ok(updated);
+      };
+
+      const withPreSplitPolygon = (existing: CachedParcel, polygon: ValidPolygon): Parcel => ({
+        id: existing.id,
+        name: existing.name,
+        description: existing.description,
+        polygon,
+        ...(existing.parentId === null ? {} : { parentId: existing.parentId }),
+        ...(existing.declaredAreaMm2 === null ? {} : { declaredAreaMm2: existing.declaredAreaMm2 }),
+      });
+
+      // 0. Before replaying splits, delete removed non-split parcels and apply
+      // pre-split geometry edits (shrinking neighbours and widened split parents)
+      // so splits run against the edited parent shape instead of failing with
+      // cut-misses-parcel or transient overlaps.
+      const splitOps = operations.filter((op) => op.kind === 'split');
+      if (splitOps.length > 0) {
+        const splitParentIds = new Set(splitOps.map((op) => op.parentId));
+        const targetById = new Map(targetParcels.map((p) => [p.id, p]));
+
+        const preDelete: CachedParcel[] = [];
+        for (const existing of serverParcels.values()) {
+          if (!splitParentIds.has(existing.id) && !targetById.has(existing.id)) {
+            preDelete.push(existing);
+          }
+        }
+        for (const existing of preDelete) {
+          const del = await deleteParcel(existing);
+          if (!del.ok) return del;
+        }
+
+        const preSplitParents = new Map<string, ValidPolygon>();
+        for (const op of splitOps) {
+          if (
+            op.parentPolygon !== undefined &&
+            serverParcels.has(op.parentId) &&
+            !preSplitParents.has(op.parentId)
+          ) {
+            preSplitParents.set(op.parentId, op.parentPolygon);
+          }
+        }
+
+        const preSplitUpdates: { readonly parcel: Parcel; readonly server: CachedParcel }[] = [];
+        for (const [parentId, polygon] of preSplitParents) {
+          const parent = serverParcels.get(parentId);
+          if (parent !== undefined && !samePolygon(parent.polygon, polygon)) {
+            preSplitUpdates.push({ parcel: withPreSplitPolygon(parent, polygon), server: parent });
+          }
+        }
+
+        const blockingPolygons: ValidPolygon[] = [];
+        for (const parentId of splitParentIds) {
+          const current = serverParcels.get(parentId)?.polygon;
+          if (current !== null && current !== undefined) blockingPolygons.push(current);
+          const widened = preSplitParents.get(parentId);
+          if (widened !== undefined) blockingPolygons.push(widened);
+        }
+
+        for (const parcel of targetParcels) {
+          if (splitParentIds.has(parcel.id)) continue;
+          const existing = serverParcels.get(parcel.id);
+          if (existing === undefined) continue;
+          if (sameShape(existing.polygon, parcel.polygon)) continue;
+          if (blockingPolygons.some((poly) => interiorsIntersect(poly, parcel.polygon))) continue;
+          preSplitUpdates.push({ parcel, server: existing });
+        }
+
+        for (const item of orderUpdates(preSplitUpdates, serverParcels)) {
+          const current = serverParcels.get(item.server.id);
+          if (current === undefined) continue;
+          const put = await putParcel(current, item.parcel);
+          if (!put.ok) return put;
+        }
+      }
+
       // 1. Replay atomic split operations against the server.
-      for (const op of operations) {
-        if (op.kind !== 'split') continue;
+      for (const op of splitOps) {
         const serverParentId = localToServerId.get(op.parentId) ?? op.parentId;
-        const parent = serverParcels.get(serverParentId);
+        let parent = serverParcels.get(serverParentId);
         if (parent === undefined) {
           // Parent was created locally in this session and split before saving;
           // its pieces will be created directly via POST below.
@@ -929,6 +1053,13 @@ export function createRestStore(options: RestStoreOptions): RestParcelStore {
             ok: false,
             error: withPartialFailureContext({ code: 'invalid-value', message: badLines }, applied),
           };
+        }
+
+        // Chained split whose parent piece was edited after an earlier split in this save.
+        if (op.parentPolygon !== undefined && !samePolygon(parent.polygon, op.parentPolygon)) {
+          const put = await putParcel(parent, withPreSplitPolygon(parent, op.parentPolygon));
+          if (!put.ok) return put;
+          parent = put.value;
         }
 
         const splitRes = await requestJson(
@@ -1007,48 +1138,18 @@ export function createRestStore(options: RestStoreOptions): RestParcelStore {
         if (!matchedServerIds.has(existing.id)) toDelete.push(existing);
       }
 
-      // 3. Apply DELETEs first so freed space does not cause transient overlap conflicts.
+      // 3. Apply remaining DELETEs first so freed space does not cause transient overlap conflicts.
       for (const victim of toDelete) {
-        const delRes = await requestJson(
-          `/datasets/${encodedDatasetId}/parcels/${encodeURIComponent(victim.id)}`,
-          {
-            method: 'DELETE',
-            headers: { 'If-Match': victim.etag },
-          },
-        );
-        if (!delRes.ok) {
-          if (applied.length > 0) await fetchDatasetSnapshot(input.id);
-          return { ok: false, error: withPartialFailureContext(delRes.error, applied) };
-        }
-        serverParcels.delete(victim.id);
-        applied.push(`deleted ${victim.name}`);
+        const del = await deleteParcel(victim);
+        if (!del.ok) return del;
       }
 
-      // 4. Apply PUTs in non-overlapping order.
+      // 4. Apply remaining PUTs in non-overlapping order.
       for (const item of orderUpdates(toUpdate, serverParcels)) {
-        const putRes = await requestJson(
-          `/datasets/${encodedDatasetId}/parcels/${encodeURIComponent(item.server.id)}`,
-          {
-            method: 'PUT',
-            headers: {
-              'Content-Type': 'application/geo+json',
-              Accept: 'application/geo+json, application/json',
-              'If-Match': item.server.etag,
-            },
-            body: JSON.stringify(toParcelInput(item.parcel)),
-          },
-        );
-        if (!putRes.ok) {
-          if (applied.length > 0) await fetchDatasetSnapshot(input.id);
-          return { ok: false, error: withPartialFailureContext(putRes.error, applied) };
-        }
-        if (!isServerParcel(putRes.value.body)) {
-          if (applied.length > 0) await fetchDatasetSnapshot(input.id);
-          return fail('unavailable', 'Unexpected parcel payload from parcel-service.');
-        }
-        const updated = toCachedParcel(putRes.value.body, putRes.value.response);
-        serverParcels.set(updated.id, updated);
-        applied.push(`updated ${updated.name}`);
+        const current = serverParcels.get(item.server.id);
+        if (current === undefined) continue;
+        const put = await putParcel(current, item.parcel);
+        if (!put.ok) return put;
       }
 
       // 5. Apply POSTs for newly added parcels.
@@ -1080,7 +1181,6 @@ export function createRestStore(options: RestStoreOptions): RestParcelStore {
       const order = targetParcels.map((p) => localToServerId.get(p.id) ?? p.id);
       const nextSnapshot: CachedDataset = {
         ...cached,
-        name: input.name,
         savedAt,
         revision: nextRevision,
         parcels: serverParcels,
@@ -1089,7 +1189,7 @@ export function createRestStore(options: RestStoreOptions): RestParcelStore {
 
       return ok({
         id: input.id,
-        name: input.name,
+        name: cached.name,
         value: toEditorValue(serverParcels, order),
         revision: nextRevision,
         savedAt,

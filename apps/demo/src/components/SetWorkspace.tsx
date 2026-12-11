@@ -157,10 +157,11 @@ function SetEditor({
   const [saving, setSaving] = useState(false);
   const [draftOffer, setDraftOffer] = useState<Draft | null>(null);
 
-  const dirty = value !== saved.value || name !== saved.name;
+  const canRenameSet = store.canRenameSet ?? true;
+  const dirty = value !== saved.value || (canRenameSet && name !== saved.name);
   const check = useMemo(() => checkValue(value), [value]);
   const savedCheck = useMemo(() => checkValue(saved.value), [saved.value]);
-  const nameMissing = name.trim() === '';
+  const nameMissing = canRenameSet && name.trim() === '';
   const blockedReason = !check.ok
     ? TEXT.edit.saveBlocked(TEXT.storage.invalidValue(check.reason))
     : nameMissing
@@ -194,12 +195,12 @@ function SetEditor({
     const written = store.saveDraft({
       setId: saved.id,
       baseRevision: saved.revision,
-      name,
+      name: canRenameSet ? name : saved.name,
       value,
       writtenAt: new Date().toISOString(),
     });
     if (!written.ok) setProblem(written.error.message);
-  }, [store, saved, name, value, dirty, draftOffer]);
+  }, [store, saved, name, canRenameSet, value, dirty, draftOffer]);
 
   const dirtyRef = useRef(dirty);
   useEffect(() => {
@@ -223,6 +224,7 @@ function SetEditor({
       {
         kind: 'split',
         parentId: event.parentId,
+        parentPolygon: event.parentPolygon,
         pieceIds: event.pieceIds,
         lines: event.lines,
       },
@@ -234,7 +236,7 @@ function SetEditor({
     if (restore) {
       splitOpsRef.current = [];
       setValue(draftOffer.value);
-      setName(draftOffer.name);
+      if (canRenameSet) setName(draftOffer.name);
       setStatus(TEXT.edit.draftRestored);
     } else {
       store.clearDraft(saved.id);
@@ -259,7 +261,7 @@ function SetEditor({
     const operations = activeSplitOperations(splitOpsRef.current, value);
     const result = await store.save({
       id: saved.id,
-      name,
+      name: canRenameSet ? name : saved.name,
       value,
       baseRevision: saved.revision,
       ...(operations.length > 0 ? { operations } : {}),
@@ -306,11 +308,22 @@ function SetEditor({
             </label>
             <input
               id={`${ids}-name`}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
+              value={canRenameSet ? name : saved.name}
+              readOnly={!canRenameSet}
+              onChange={canRenameSet ? (e) => setName(e.target.value) : undefined}
               aria-invalid={nameMissing ? true : undefined}
-              className="w-72 max-w-full rounded border border-slate-500 bg-white px-2 py-1.5 text-sm"
+              aria-describedby={canRenameSet ? undefined : `${ids}-name-hint`}
+              className={
+                canRenameSet
+                  ? 'w-72 max-w-full rounded border border-slate-500 bg-white px-2 py-1.5 text-sm'
+                  : 'w-72 max-w-full rounded border border-slate-400 bg-slate-100 px-2 py-1.5 text-sm text-slate-700'
+              }
             />
+            {!canRenameSet && (
+              <p id={`${ids}-name-hint`} className="m-0 text-xs text-slate-700">
+                {TEXT.edit.nameReadOnly}
+              </p>
+            )}
           </div>
           <Button
             variant="primary"
