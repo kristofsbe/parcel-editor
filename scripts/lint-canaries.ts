@@ -7,29 +7,39 @@
 //    real repo path, runs `ast-grep scan` with the real sgconfig.yml and
 //    rules, and requires exactly the expected rule ids. This also tests the
 //    `files` / `ignores` globs, which `ast-grep test` does not cover.
+//    Expected matches must have severity error, and the scratch tree copies
+//    the repo's ignore files so an ignored but tracked file is still scanned.
 //
 // Run: node scripts/lint-canaries.ts
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import {
+  appendFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { defaultAstGrep, scanFiles, sourceFiles } from './lib/sg-scan.ts';
 
 interface CanaryCase {
   source: string;
   placeAt: string;
   expect: string[];
-}
-
-interface Match {
-  ruleId: string;
-  file: string;
+  /** Place the canary on a git-ignored path (still tracked) to prove ignore files cannot hide it. */
+  ignoredByGit?: boolean;
 }
 
 const root = resolve(import.meta.dirname, '..');
 const rulesDir = join(root, 'lint/rules');
 const testsDir = join(root, 'lint/rule-tests');
 const canaryDir = join(root, 'lint/canaries');
-const astGrep = join(root, 'node_modules/.bin/ast-grep');
+const astGrep = defaultAstGrep(root);
+const IGNORE_FILES = ['.gitignore', '.ignore'];
 
 const failures: string[] = [];
 
@@ -60,24 +70,40 @@ function testedIds(): Set<string> {
   return ids;
 }
 
+function git(cwd: string, args: string[]): void {
+  const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
+  if (result.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`);
+}
+
+// The scratch tree mirrors the repo's scan setup: sgconfig.yml, the rules, the
+// ignore files and a git index, scanned through the same code path as
+// scripts/ast-grep-scan.ts.
 function scan(entry: CanaryCase): string[] {
   const scratch = mkdtempSync(join(tmpdir(), 'parcel-canary-'));
   try {
     cpSync(join(root, 'sgconfig.yml'), join(scratch, 'sgconfig.yml'));
     cpSync(rulesDir, join(scratch, 'lint/rules'), { recursive: true });
+    for (const ignoreFile of IGNORE_FILES) {
+      if (existsSync(join(root, ignoreFile)))
+        cpSync(join(root, ignoreFile), join(scratch, ignoreFile));
+    }
+    if (entry.ignoredByGit === true) {
+      // The canary sits on an ignored path; the scan must still see it once tracked.
+      appendFileSync(join(scratch, '.gitignore'), `\n${entry.placeAt}\n`);
+      appendFileSync(join(scratch, '.ignore'), `\n${entry.placeAt}\n`);
+    }
     const target = join(scratch, entry.placeAt);
     mkdirSync(dirname(target), { recursive: true });
     cpSync(join(canaryDir, entry.source), target);
-    const result = spawnSync(astGrep, ['scan', '--json=compact'], {
-      cwd: scratch,
-      encoding: 'utf8',
-    });
-    if (result.error !== undefined) throw result.error;
-    // ast-grep exits 1 when it reports error-level matches; anything else is a crash.
-    if (result.status !== 0 && result.status !== 1) {
-      throw new Error(`ast-grep scan exited ${String(result.status)}: ${result.stderr}`);
+    git(scratch, ['init', '-q']);
+    git(scratch, ['add', '-f', entry.placeAt]);
+    const matches = scanFiles(scratch, sourceFiles(scratch), astGrep);
+    const weak = matches.filter((m) => m.severity !== 'error');
+    if (weak.length > 0) {
+      failures.push(
+        `${entry.source} at ${entry.placeAt}: rule(s) ${[...new Set(weak.map((m) => m.ruleId))].join(', ')} report severity ${weak[0]?.severity ?? '?'}, expected error`,
+      );
     }
-    const matches = JSON.parse(result.stdout) as Match[];
     return [...new Set(matches.map((m) => m.ruleId))].toSorted();
   } finally {
     rmSync(scratch, { recursive: true, force: true });

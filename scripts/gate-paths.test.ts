@@ -61,6 +61,14 @@ const gated = [
   '.gitleaksignore',
   'stryker.config.mjs',
   'packages/parcel-geom/thresholds.json',
+  '.gitignore',
+  'packages/parcel-editor/.gitignore',
+  '.ignore',
+  '.gitattributes',
+  '.node-version',
+  '.npmrc',
+  'packages/parcel-geom/.npmrc',
+  'pnpm-workspace.yaml',
 ];
 
 const notGated = [
@@ -77,6 +85,8 @@ const notGated = [
   'proof/out/abc/smoke/1/summary.json',
   'myproof/run.ts',
   'tsconfig.json.md',
+  'docs/.gitignore.md',
+  'packages/parcel-geom/pnpm-workspace.yaml.bak',
 ];
 
 describe('gate paths', () => {
