@@ -230,6 +230,7 @@ export type Effect =
       readonly parentName: string;
       readonly pieceIds: readonly string[];
       readonly changed: readonly string[];
+      readonly lines: readonly CutLine[];
     }
   | { readonly kind: 'plan-started'; readonly parcelId: string }
   | { readonly kind: 'plan-changed'; readonly lines: number }

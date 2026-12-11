@@ -22,7 +22,7 @@ import {
   type ParcelEditorValueInput,
 } from './state/index.ts';
 import { UI } from './text.ts';
-import { useParcelEditorStore } from './useParcelEditorStore.ts';
+import { useParcelEditorStore, type ParcelSplitEvent } from './useParcelEditorStore.ts';
 import { useEditorController } from './views/controller.ts';
 import { CornerTable } from './views/CornerTable.tsx';
 import { CutPanel } from './views/CutPanel.tsx';
@@ -44,6 +44,8 @@ export interface ParcelEditorHandle {
   showArea: (area: MapArea) => void;
 }
 
+export type { ParcelSplitEvent };
+
 export interface ParcelEditorProps {
   /** Controlled value: a GeoJSON FeatureCollection in WGS84. Compared by identity. */
   readonly value?: ParcelEditorValueInput;
@@ -51,6 +53,8 @@ export interface ParcelEditorProps {
   readonly defaultValue?: ParcelEditorValueInput;
   /** Called with the new value after every change made in the editor. */
   readonly onChange?: (value: ParcelEditorValue) => void;
+  /** Called when a split commits (single cut, split plan or divide by area). */
+  readonly onSplit?: (event: ParcelSplitEvent) => void;
   /** Form field name: adds a hidden input holding the value as GeoJSON text. */
   readonly name?: string;
   /** Initial map centre; without it the map fits the parcels. Read once. */
@@ -119,6 +123,7 @@ export function ParcelEditor({
   value,
   defaultValue,
   onChange,
+  onSplit,
   name,
   center,
   zoom = 16,
@@ -132,6 +137,7 @@ export function ParcelEditor({
   if (value !== undefined) Object.assign(options, { value });
   if (defaultValue !== undefined) Object.assign(options, { defaultValue });
   if (onChange !== undefined) Object.assign(options, { onChange });
+  if (onSplit !== undefined) Object.assign(options, { onSplit });
   const store = useParcelEditorStore(options);
 
   const prefix = `pe${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;

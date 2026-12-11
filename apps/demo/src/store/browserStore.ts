@@ -290,13 +290,16 @@ export function createBrowserStore(options: BrowserStoreOptions): ParcelStore & 
   return store;
 }
 
+/** The browser's `window.localStorage`, or `null` when missing or blocked. */
+export function browserStorage(): StorageLike | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
 /** The adapter on `window.localStorage`; call in the browser only. */
 export function browserStore(): ParcelStore & DraftStore {
-  let storage: StorageLike | null = null;
-  try {
-    storage = window.localStorage;
-  } catch {
-    storage = null;
-  }
-  return createBrowserStore({ storage });
+  return createBrowserStore({ storage: browserStorage() });
 }

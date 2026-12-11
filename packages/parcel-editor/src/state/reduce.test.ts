@@ -697,3 +697,59 @@ describe('history', () => {
     expect(s2.draft.kind).toBe('none');
   });
 });
+
+describe('split effect lines', () => {
+  test('reports the committed cut lines for cut, finishCutLine, applySplitPlan and divideByArea', () => {
+    const s0 = stateWith(parcel('f', rect(0, 0, 100, 60), 'Field'));
+
+    const cutLine = [m(30, -5), m(45, 30), m(30, 65)] as const;
+    const cutRes = reduce(s0, { type: 'cut', parcelId: 'f', line: cutLine });
+    expect(cutRes.outcome.ok).toBe(true);
+    if (!cutRes.outcome.ok || cutRes.outcome.effect.kind !== 'split')
+      throw new Error('expected split');
+    expect(cutRes.outcome.effect.via).toBe('cut');
+    expect(cutRes.outcome.effect.lines).toEqual([cutLine]);
+
+    const draft = run(
+      s0,
+      { type: 'placeCutPoint', parcelId: 'f', point: m(25, -5) },
+      { type: 'placeCutPoint', point: m(35, 30) },
+      { type: 'placeCutPoint', point: m(25, 65) },
+    );
+    const finRes = reduce(draft, { type: 'finishCutLine' });
+    expect(finRes.outcome.ok).toBe(true);
+    if (!finRes.outcome.ok || finRes.outcome.effect.kind !== 'split')
+      throw new Error('expected split');
+    expect(finRes.outcome.effect.via).toBe('cut');
+    expect(finRes.outcome.effect.lines).toEqual([[m(25, -5), m(35, 30), m(25, 65)]]);
+
+    const planLine1 = [m(30, -5), m(40, 30), m(30, 65)] as const;
+    const planLine2 = [m(-5, 30), m(105, 30)] as const;
+    const planned = run(
+      s0,
+      { type: 'startSplitPlan', parcelId: 'f' },
+      { type: 'addPlanLine', line: planLine1 },
+      { type: 'addPlanLine', line: planLine2 },
+    );
+    const planRes = reduce(planned, { type: 'applySplitPlan' });
+    expect(planRes.outcome.ok).toBe(true);
+    if (!planRes.outcome.ok || planRes.outcome.effect.kind !== 'split')
+      throw new Error('expected split');
+    expect(planRes.outcome.effect.via).toBe('plan');
+    expect(planRes.outcome.effect.lines).toEqual([planLine1, planLine2]);
+
+    const divRes = reduce(s0, {
+      type: 'divideByArea',
+      parcelId: 'f',
+      target: { mode: 'equal-parts', parts: 3 },
+    });
+    expect(divRes.outcome.ok).toBe(true);
+    if (!divRes.outcome.ok || divRes.outcome.effect.kind !== 'split')
+      throw new Error('expected split');
+    expect(divRes.outcome.effect.via).toBe('divide');
+    expect(divRes.outcome.effect.lines).toHaveLength(2);
+    for (const l of divRes.outcome.effect.lines) {
+      expect(l).toHaveLength(2);
+    }
+  });
+});

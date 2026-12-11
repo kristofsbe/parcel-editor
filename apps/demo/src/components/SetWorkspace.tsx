@@ -8,12 +8,13 @@ import type {
   ParcelEditorHandle,
   ParcelEditorValue,
   ParcelEditorValueInput,
+  ParcelSplitEvent,
 } from '@kristofsbe/parcel-editor';
 import { fromGrid } from '@kristofsbe/parcel-geom';
 import { Link, useBlocker } from '@tanstack/react-router';
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Geocoder, Place } from '../geocode.ts';
-import type { Draft, ParcelSet, StoreError } from '../store/ParcelStore.ts';
+import type { Draft, ParcelSet, SplitOperation, StoreError } from '../store/ParcelStore.ts';
 import { SAMPLE_ORIGIN_MM } from '../store/sample.ts';
 import { formatTime, useParcelStore, type DemoStore } from '../store/useParcelStore.ts';
 import { checkValue } from '../store/value.ts';
@@ -112,6 +113,30 @@ function sameContent(a: ParcelEditorValueInput, b: ParcelEditorValueInput): bool
   return a === b || JSON.stringify(a) === JSON.stringify(b);
 }
 
+/**
+ * Filter recorded split operations to those still reflected in `value`.
+ * Handles undo, redo, re-splits and chained splits cleanly because editor
+ * piece ids are never reused.
+ */
+function activeSplitOperations(
+  recorded: readonly SplitOperation[],
+  value: ParcelEditorValueInput,
+): SplitOperation[] {
+  if (recorded.length === 0) return [];
+  const present = new Set(value.features.map((f) => String(f.id)));
+  const needed = new Set(present);
+  const active: SplitOperation[] = [];
+  for (let i = recorded.length - 1; i >= 0; i--) {
+    const op = recorded[i] as SplitOperation;
+    if (!present.has(op.parentId) && op.pieceIds.some((id) => needed.has(id))) {
+      active.push(op);
+      needed.add(op.parentId);
+    }
+  }
+  active.reverse();
+  return active;
+}
+
 function SetEditor({
   store,
   initial,
@@ -121,6 +146,7 @@ function SetEditor({
   const ids = useId();
   const editorRef = useRef<ParcelEditorHandle>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const splitOpsRef = useRef<SplitOperation[]>([]);
   const [saved, setSaved] = useState(initial);
   // `value` keeps its identity until the editor reports a change, as the
   // editor's controlled-value contract asks (ADR-006).
@@ -191,9 +217,22 @@ function SetEditor({
     setValue(next);
   }, []);
 
+  const onSplit = useCallback((event: ParcelSplitEvent) => {
+    splitOpsRef.current = [
+      ...splitOpsRef.current,
+      {
+        kind: 'split',
+        parentId: event.parentId,
+        pieceIds: event.pieceIds,
+        lines: event.lines,
+      },
+    ];
+  }, []);
+
   const answerDraft = (restore: boolean) => {
     if (draftOffer === null) return;
     if (restore) {
+      splitOpsRef.current = [];
       setValue(draftOffer.value);
       setName(draftOffer.name);
       setStatus(TEXT.edit.draftRestored);
@@ -217,15 +256,26 @@ function SetEditor({
       return;
     }
     setSaving(true);
-    const result = await store.save({ id: saved.id, name, value, baseRevision: saved.revision });
+    const operations = activeSplitOperations(splitOpsRef.current, value);
+    const result = await store.save({
+      id: saved.id,
+      name,
+      value,
+      baseRevision: saved.revision,
+      ...(operations.length > 0 ? { operations } : {}),
+    });
     setSaving(false);
     if (!result.ok) {
       setStatus('');
       setProblem(result.error.message);
       return;
     }
-    // Keep the value object the editor already holds, so it does not reload.
-    setSaved({ ...result.value, value });
+    splitOpsRef.current = [];
+    // Keep the value object the editor already holds when content matches, so
+    // it does not reload; update it when the store assigns new server ids.
+    const nextValue = sameContent(result.value.value, value) ? value : result.value.value;
+    setValue(nextValue);
+    setSaved({ ...result.value, value: nextValue });
     store.clearDraft(saved.id);
     setProblem('');
     setStatus(TEXT.edit.saved(check.ok ? check.parcelCount : 0));
@@ -307,6 +357,7 @@ function SetEditor({
           ref={editorRef}
           value={value}
           onChange={onChange}
+          onSplit={onSplit}
           label={TEXT.edit.editorLabel}
           className="demo-editor"
           {...(center === undefined ? {} : { center })}
