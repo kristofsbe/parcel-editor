@@ -10,7 +10,7 @@ Each GitHub release has a `proof-pack-vX.Y.Z.zip` asset with:
 
 Releases: https://github.com/kristofsbe/parcel-editor/releases
 
-## What is checked (as of fixtures 0.1.1)
+## What is checked (as of fixtures 0.1.2)
 
 | Check                                                                                     | Where                                              | Count                                                      |
 | ----------------------------------------------------------------------------------------- | -------------------------------------------------- | ---------------------------------------------------------- |
