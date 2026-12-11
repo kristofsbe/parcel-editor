@@ -8,7 +8,8 @@
  * - proof-pack-<tag>.zip: docs/proof.md, proof summaries and test reports (requires proof/out)
  * - SHA256SUMS
  *
- * The tag must be v<version> and match fixtures/VERSION and every packed package version.
+ * The tag must be v<version> and match every packed package version. The fixtures
+ * keep their own version (fixtures/VERSION), which names the fixtures tarball.
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -57,7 +58,8 @@ function fail(message: string): never {
 }
 
 const fixturesVersion = readFileSync(join(root, 'fixtures/VERSION'), 'utf8').trim();
-if (fixturesVersion !== version) fail(`fixtures/VERSION is ${fixturesVersion}, tag is ${tag}`);
+if (!/^\d+\.\d+\.\d+$/.test(fixturesVersion))
+  fail(`fixtures/VERSION is not x.y.z: ${fixturesVersion}`);
 
 // Workspace packages that ship as tarballs.
 const packed: string[] = [];
@@ -88,7 +90,7 @@ run('node', [
 
 // Fixtures tarball: written in-process (ustar, sorted names, zero mtime and owner) so a
 // rebuild of the same commit gives the same bytes.
-const fixturesTar = `parcel-fixtures-${version}.tar.gz`;
+const fixturesTar = `parcel-fixtures-${fixturesVersion}.tar.gz`;
 writeFileSync(
   join(out, fixturesTar),
   gzipSync(tarFiles(root, listFiles(root, 'fixtures')), { level: 9 }),
