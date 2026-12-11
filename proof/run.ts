@@ -76,7 +76,8 @@ if (args.seed === undefined) console.log(`seed ${seed} (random; replay with --se
 const { pass, results } = runScenarios({
   root,
   scenariosDir,
-  outRoot: join(root, 'proof/out'),
+  // PROOF_OUT lets tests write somewhere other than proof/out.
+  outRoot: resolve(root, process.env['PROOF_OUT'] ?? 'proof/out'),
   scenarios: selected,
   seed,
   sha: git(['rev-parse', 'HEAD']) ?? 'no-git',

@@ -15,3 +15,6 @@ proof/out/
 
 # Vitest attachments and failure screenshots
 .vitest/
+
+# test reports for the release proof pack
+reports/

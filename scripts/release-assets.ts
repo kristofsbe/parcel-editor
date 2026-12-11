@@ -5,14 +5,24 @@
  * - results.json: parcel-geom's output over the fixture corpus
  * - parcel-fixtures-<version>.tar.gz: the fixtures/ directory
  * - <package>-<version>.tgz: `pnpm pack` of every non-private workspace package
- * - proof-pack-<tag>.zip: proof summaries and reports (when proof/out exists)
+ * - proof-pack-<tag>.zip: docs/proof.md, proof summaries and test reports (requires proof/out)
  * - SHA256SUMS
  *
  * The tag must be v<version> and match fixtures/VERSION and every packed package version.
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { listFiles, tarFiles } from './lib/tar.ts';
@@ -84,10 +94,25 @@ writeFileSync(
   gzipSync(tarFiles(root, listFiles(root, 'fixtures')), { level: 9 }),
 );
 
-// Proof pack (summaries, reports) when proof output exists.
-const proofOut = join(root, 'proof/out');
-if (existsSync(proofOut)) {
-  run('zip', ['-r', '-X', '-q', join(out, `proof-pack-${tag}.zip`), '.'], proofOut);
+// Proof pack: docs/proof.md, proof summaries (proof/out) and test reports
+// (reports/), staged so the zip has a fixed layout.
+const stage = mkdtempSync(join(tmpdir(), 'proof-pack-'));
+try {
+  const pack = join(stage, `proof-pack-${tag}`);
+  mkdirSync(pack, { recursive: true });
+  const parts: [string, string][] = [
+    ['docs/proof.md', 'proof.md'],
+    ['proof/out', 'summaries'],
+    ['reports', 'reports'],
+  ];
+  for (const [from, to] of parts) {
+    if (existsSync(join(root, from))) cpSync(join(root, from), join(pack, to), { recursive: true });
+  }
+  if (!existsSync(join(pack, 'summaries')))
+    fail('no proof summaries in proof/out; run `vp run proof all` first');
+  run('zip', ['-r', '-X', '-q', join(out, `proof-pack-${tag}.zip`), `proof-pack-${tag}`], stage);
+} finally {
+  rmSync(stage, { recursive: true, force: true });
 }
 
 // Checksums over every asset.

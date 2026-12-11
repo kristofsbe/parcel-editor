@@ -64,6 +64,8 @@ jobs:
         with:
           node-version-file: .node-version
       - run: vp run proof all --seed 1
+      - name: Unit test report
+        run: vp test --project 'unit:*' --reporter=default --reporter=json --outputFile.json=reports/unit-tests.json
       - name: Build release assets
         env:
           TAG: ${{ github.ref_name }}
