@@ -1,0 +1,122 @@
+name: nightly
+
+# The slow gates that do not run on pull requests: mutation testing of
+# parcel-geom with its critical-mutant list and floor, the long property runs
+# (fixed seed and one random seed), every proof scenario and the browser tests.
+on:
+  schedule:
+    - cron: '30 2 * * *'
+  workflow_dispatch:
+  # A pull request that changes the mutation gate or this workflow runs it too.
+  pull_request:
+    paths:
+      - .github/workflows/nightly.yml
+      - packages/parcel-geom/stryker.config.mjs
+      - packages/parcel-geom/mutation/**
+      - scripts/check-critical-mutants.ts
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  mutation:
+    name: mutation
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+        with:
+          node-version-file: .node-version
+      # StrykerJS on parcel-geom, then scripts/check-critical-mutants.ts, which
+      # writes the score and the critical-mutant table to the job summary.
+      - run: vp run mutation
+      - name: Upload mutation reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-report
+          path: packages/parcel-geom/reports/mutation/
+          if-no-files-found: error
+          retention-days: 30
+
+  property-long:
+    name: property-long
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+        with:
+          node-version-file: .node-version
+      - name: Pick a random seed
+        id: seed
+        run: |
+          seed=$((RANDOM * 32768 + RANDOM + 1))
+          echo "seed=$seed" >> "$GITHUB_OUTPUT"
+          {
+            echo '## Long property runs (parcel-geom)'
+            echo
+            echo '- Runs per property: 10,000 (FC_RUNS and FC_RUNS_HEAVY)'
+            echo '- Fixed seed: 20261211 (default)'
+            echo "- Random seed: $seed (rerun locally with FC_SEED=$seed vp run test:long)"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Fixed seed
+        run: vp run test:long
+      - name: Random seed
+        env:
+          FC_SEED: ${{ steps.seed.outputs.seed }}
+        run: vp run test:long
+
+  proof-all:
+    name: proof-all
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+        with:
+          node-version-file: .node-version
+      - name: Run every scenario with a random seed
+        run: |
+          seed=$((RANDOM * 32768 + RANDOM + 1))
+          {
+            echo '## Proof scenarios'
+            echo
+            echo "- All scenarios, seed $seed (rerun locally with vp run proof all --seed $seed)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          vp run proof all --seed "$seed"
+      - name: Upload proof output
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: proof-out
+          path: proof/out/
+          if-no-files-found: error
+          retention-days: 30
+
+  browser:
+    name: browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+        with:
+          node-version-file: .node-version
+      # A fresh browser install each night (about 15 s) instead of a cache.
+      - name: Install Chromium headless shell and system packages
+        run: vp exec playwright install --with-deps --only-shell chromium
+      - run: vp run test:browser --reporter=verbose
