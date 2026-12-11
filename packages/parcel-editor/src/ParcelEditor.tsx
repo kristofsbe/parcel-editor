@@ -7,11 +7,24 @@ import {
   type GridPoint,
 } from '@kristofsbe/parcel-geom';
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import { useCallback, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
 import { mapData, parcelBounds } from './map/mapData.ts';
 import { ParcelMap } from './map/ParcelMap.tsx';
 import type { DrawMode, FinishedShape, LngLat, PlacedPoint } from './map/terraDraw.ts';
-import { REASON_TEXT, toValue, type ParcelEditorValue } from './state/index.ts';
+import {
+  REASON_TEXT,
+  toValue,
+  type ParcelEditorValue,
+  type ParcelEditorValueInput,
+} from './state/index.ts';
 import { UI } from './text.ts';
 import { useParcelEditorStore } from './useParcelEditorStore.ts';
 import { useEditorController } from './views/controller.ts';
@@ -25,9 +38,9 @@ export type Tool = 'select' | 'draw' | 'cut';
 
 export interface ParcelEditorProps {
   /** Controlled value: a GeoJSON FeatureCollection in WGS84. Compared by identity. */
-  readonly value?: ParcelEditorValue;
+  readonly value?: ParcelEditorValueInput;
   /** Uncontrolled initial value; read once. */
-  readonly defaultValue?: ParcelEditorValue;
+  readonly defaultValue?: ParcelEditorValueInput;
   /** Called with the new value after every change made in the editor. */
   readonly onChange?: (value: ParcelEditorValue) => void;
   /** Form field name: adds a hidden input holding the value as GeoJSON text. */
@@ -100,6 +113,14 @@ export function ParcelEditor({
       setTool('select');
     }
   }
+
+  // A refused host value is announced as an alert; the text also stays visible below.
+  const { valueError } = store;
+  const { say } = editor;
+  const valueErrorText = valueError === null ? null : UI.valueError(REASON_TEXT[valueError.reason]);
+  useEffect(() => {
+    if (valueErrorText !== null) say(valueErrorText, 'alert');
+  }, [valueError, valueErrorText, say]);
 
   const draft = state.draft;
   const selected = state.document.parcels.find((p) => p.id === state.selection);
@@ -226,11 +247,13 @@ export function ParcelEditor({
     <section
       ref={rootRef}
       aria-label={label}
-      className={`pe-root pe:flex pe:flex-col pe:gap-3 pe:font-sans pe:text-gray-900 ${className ?? ''}`}
+      className={['pe-root pe:flex pe:flex-col pe:gap-3 pe:font-sans pe:text-gray-900', className]
+        .filter(Boolean)
+        .join(' ')}
       onKeyDown={onKeyDown}
     >
       <div className="pe:flex pe:flex-wrap pe:items-end pe:gap-3">
-        <fieldset className={`${css.fieldset} pe:flex-row pe:flex-wrap pe:gap-3`}>
+        <fieldset className={css.fieldsetRow}>
           <legend className={css.legend}>{UI.toolsLegend}</legend>
           {tools.map(([value, text]) => (
             <label key={value} className="pe:flex pe:items-center pe:gap-1 pe:text-sm">
@@ -303,9 +326,9 @@ export function ParcelEditor({
         >
           {message.kind === 'alert' ? spoken : ''}
         </p>
-        {store.valueError === null ? null : (
-          <p className="pe:m-0 pe:text-red-700">
-            {UI.valueError(REASON_TEXT[store.valueError.reason])}
+        {valueErrorText === null ? null : (
+          <p className="pe:m-0 pe:text-red-700" data-pe-value-error="">
+            {valueErrorText}
           </p>
         )}
       </div>

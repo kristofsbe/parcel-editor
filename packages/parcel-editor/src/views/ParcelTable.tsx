@@ -9,6 +9,11 @@ import { Button, CommitInput, css, Sr } from './fields.tsx';
 export function ParcelTable({ editor }: { editor: EditorController }) {
   const { state, run, id } = editor;
   const parcels = state.document.parcels;
+  // Screen readers say "Field" and " field" the same way, so names that only
+  // differ in case or spacing count as duplicates too.
+  const key = (name: string): string => name.trim().replace(/\s+/g, ' ').toLowerCase();
+  const counts = new Map<string, number>();
+  for (const p of parcels) counts.set(key(p.name), (counts.get(key(p.name)) ?? 0) + 1);
   return (
     <section className={css.section} aria-labelledby={id('parcels-heading')}>
       <h2 id={id('parcels-heading')} tabIndex={-1} className={css.heading}>
@@ -37,7 +42,8 @@ export function ParcelTable({ editor }: { editor: EditorController }) {
               </tr>
             </thead>
             <tbody>
-              {parcels.map((p) => {
+              {parcels.map((p, i) => {
+                const ref = UI.parcelRef(p.name, (counts.get(key(p.name)) ?? 0) > 1 ? i + 1 : null);
                 const nameId = id('name', p.id);
                 const declaredId = id('declared', p.id);
                 const warning = declaredAreaWarning(p).trim();
@@ -47,7 +53,7 @@ export function ParcelTable({ editor }: { editor: EditorController }) {
                     <td className={css.td}>
                       <CommitInput
                         id={nameId}
-                        label={UI.nameOf(p.name)}
+                        label={UI.nameOf(ref)}
                         labelHidden
                         value={p.name}
                         error={editor.refusalFor(nameId)}
@@ -67,7 +73,7 @@ export function ParcelTable({ editor }: { editor: EditorController }) {
                     <td className={css.td}>
                       <CommitInput
                         id={declaredId}
-                        label={UI.declaredOf(p.name)}
+                        label={UI.declaredOf(ref)}
                         labelHidden
                         inputMode="decimal"
                         value={
@@ -111,7 +117,7 @@ export function ParcelTable({ editor }: { editor: EditorController }) {
                         }
                       >
                         {UI.select}
-                        <Sr>{UI.parcelSr(p.name)}</Sr>
+                        <Sr>{UI.parcelSr(ref)}</Sr>
                       </Button>
                     </td>
                   </tr>

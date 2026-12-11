@@ -9,6 +9,7 @@ export {
   toValue,
   type FromValueResult,
   type ParcelEditorValue,
+  type ParcelEditorValueInput,
   type ParcelFeature,
   type ParcelProperties,
 } from './value.ts';

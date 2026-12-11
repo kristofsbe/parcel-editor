@@ -1,6 +1,6 @@
 import { Map as MapLibreMap, type MapOptions, type StyleSpecification } from 'maplibre-gl';
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { configureMapLibreWorker } from './worker.ts';
+import { configureMapLibreWorker, isMapLibreWorkerConfigured } from './worker.ts';
 
 /** Offline style: one background layer, no sources, no network requests. */
 export const blankStyle: StyleSpecification = {
@@ -49,16 +49,30 @@ export function useMapLibre(
   useEffect(() => {
     const container = containerRef.current;
     if (container === null) return undefined;
-    configureMapLibreWorker();
-    const instance = new MapLibreMap({ ...initialOptions.current, container });
-    liveMaps.add(instance);
+    let cancelled = false;
+    let instance: MapLibreMap | undefined;
     let detach: (() => void) | undefined;
     const onLoad = (): void => {
+      if (instance === undefined) return;
       detach = attachRef.current?.(instance);
       setMap(instance);
     };
-    instance.on('load', onLoad);
+    const create = (): void => {
+      if (cancelled) return;
+      instance = new MapLibreMap({ ...initialOptions.current, container });
+      liveMaps.add(instance);
+      instance.on('load', onLoad);
+    };
+    // The worker URL loads once, lazily (see worker.ts); after that the map
+    // is created in the effect itself. An unmount before it loads creates nothing.
+    if (isMapLibreWorkerConfigured()) create();
+    else
+      configureMapLibreWorker().then(create, (error: unknown) => {
+        if (!cancelled) console.error(error);
+      });
     return () => {
+      cancelled = true;
+      if (instance === undefined) return;
       instance.off('load', onLoad);
       detach?.();
       liveMaps.delete(instance);
