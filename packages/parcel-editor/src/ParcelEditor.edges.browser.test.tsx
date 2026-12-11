@@ -164,6 +164,9 @@ describe('ParcelEditor: random clicks', () => {
       // Every reported value loaded again (checkedOnChange throws otherwise).
       expect(spy.values.length).toBeGreaterThan(0);
     },
+    // 60 real browser actions take about 5 s locally and up to ~20 s on a
+    // shared CI runner; the default 15 s made this test flaky in CI.
+    60_000,
   );
 });
 
