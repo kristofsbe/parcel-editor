@@ -7,6 +7,8 @@
  */
 
 const corner = (i: number): string => `corner ${i + 1}`;
+const cutPoint = (i: number): string => `cut point ${i + 1}`;
+const planPoint = (lineIndex: number, i: number): string => `line ${lineIndex + 1} point ${i + 1}`;
 
 export const UI = {
   editorLabel: 'Parcel editor',
@@ -20,14 +22,16 @@ export const UI = {
   hintSelect: 'Click a parcel on the map to select it.',
   hintDraw:
     'Click once for each corner. Click the first corner again, or press Finish parcel, to close the shape.',
-  hintCutNoSelection: 'Select a parcel first, then click the two end points of the cut line.',
-  hintCut: 'Click the two end points of the cut line, outside the parcel or on its edge.',
-  hintPlan: 'Click the two end points of each cut line. The plan is applied in one step.',
+  hintCutNoSelection:
+    'Select a parcel first, then click the points of the cut line (start, optional bend points, end).',
+  hintCut:
+    'Click the start point, any bend points inside the parcel, and the end point. Click the last point again, press Enter, or press Finish line.',
+  hintPlan:
+    'Click points for each cut line (click the last point again, press Enter, or press Finish line), or type them below. The plan is applied in one step.',
   zoomToParcels: 'Zoom to parcels',
   backgroundLegend: 'Map background',
   backgroundNone: 'None',
 
-  cutStarted: 'Start of the cut line placed. Click the end point.',
   outsideGrid: 'That point lies outside the Belgian Lambert 2008 grid.',
 
   drawHeading: 'Drawing',
@@ -49,8 +53,11 @@ export const UI = {
   shortcuts: [
     ['Ctrl+Z or Cmd+Z', 'Undo'],
     ['Shift+Ctrl+Z or Shift+Cmd+Z', 'Redo'],
-    ['Enter', 'Apply the value typed in a field'],
-    ['Escape', 'Undo typing in a field; else cancel the drawing, split plan or divide preview'],
+    ['Enter', 'Apply the value typed in a field, or finish a cut line with at least 2 points'],
+    [
+      'Escape',
+      'Undo typing in a field; else clear the cut line in progress or cancel the drawing, split plan or divide preview',
+    ],
     ['Arrow keys, + and −', 'Pan and zoom the map when it has focus'],
   ] as const,
 
@@ -92,19 +99,38 @@ export const UI = {
 
   splitHeading: 'Split',
   splitNeedsSelection: 'Select a parcel to split or divide it.',
+  cutHeading: (name: string): string => `Cut line for ${name}`,
+  cutPointsPlaced: (n: number): string => `${n} ${n === 1 ? 'point' : 'points'} placed.`,
+  cutPointsCaption: 'Cut line points, EPSG:3812 (Belgian Lambert 2008) metres',
+  planLinePointsCaption: (lineIndex: number): string =>
+    `Points of line ${lineIndex + 1}, EPSG:3812 (Belgian Lambert 2008) metres`,
+  colPoint: 'Point',
+  cutPointEastOf: (i: number): string => `East of ${cutPoint(i)} in metres`,
+  cutPointNorthOf: (i: number): string => `North of ${cutPoint(i)} in metres`,
+  cutPointSr: (i: number): string => ` ${cutPoint(i)}`,
+  planPointEastOf: (lineIndex: number, i: number): string =>
+    `East of ${planPoint(lineIndex, i)} in metres`,
+  planPointNorthOf: (lineIndex: number, i: number): string =>
+    `North of ${planPoint(lineIndex, i)} in metres`,
+  planPointSr: (lineIndex: number, i: number): string => ` ${planPoint(lineIndex, i)}`,
+  addCutPointLegend: 'Add a cut point by coordinates (EPSG:3812 metres)',
+  addPoint: 'Add point',
+  finishLine: 'Finish line',
+  removeLastPoint: 'Remove last point',
+  cancelCut: 'Cancel cut',
+  clearLine: 'Clear line',
+  cannotFinishCut: (reason: string): string => `Cannot finish yet: ${reason}.`,
   startPlan: 'Start split plan',
   planHeading: (name: string): string => `Split plan for ${name}`,
   planLines: 'Cut lines',
-  noLines: 'No cut lines yet. Click two end points on the map or type them below.',
-  lineText: (i: number, a: string, b: string): string => `Line ${i + 1}: ${a} to ${b}`,
+  newCutLineHeading: 'New cut line',
+  noLines: 'No cut lines yet. Click points on the map or add points below, then press Finish line.',
+  lineText: (i: number, count: number, points: string): string =>
+    `Line ${i + 1} (${count} points): ${points}`,
   lineSr: (i: number): string => ` line ${i + 1}`,
+  editPoints: 'Edit points',
+  editPointsSr: (i: number): string => ` of line ${i + 1}`,
   point: (east: string, north: string): string => `(${east}, ${north})`,
-  addLineLegend: 'Add a cut line by coordinates (EPSG:3812 metres)',
-  startEast: 'Start east (m)',
-  startNorth: 'Start north (m)',
-  endEast: 'End east (m)',
-  endNorth: 'End north (m)',
-  addLine: 'Add line',
   previewHeading: 'Preview',
   pieceText: (i: number, area: string): string => `Piece ${i + 1}: ${area}`,
   cannotApply: (reason: string): string => `Cannot apply yet: ${reason}.`,

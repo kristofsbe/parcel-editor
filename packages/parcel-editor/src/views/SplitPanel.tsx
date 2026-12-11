@@ -1,14 +1,10 @@
-import {
-  area2,
-  type DivideTarget,
-  type GridLine,
-  type ValidPolygon,
-} from '@kristofsbe/parcel-geom';
+import { type CutLine, type DivideTarget } from '@kristofsbe/parcel-geom';
 import { useState, type FormEvent } from 'react';
-import { formatMetres, parseMetres, parseSquareMetres } from '../coordinates.ts';
-import { formatArea, REASON_TEXT, type Outcome, type Parcel } from '../state/index.ts';
+import { formatMetres, parseSquareMetres } from '../coordinates.ts';
+import { REASON_TEXT, type Outcome, type Parcel } from '../state/index.ts';
 import { UI } from '../text.ts';
 import type { EditorController } from './controller.ts';
+import { CutLinePointsTable, CutPointAddForm, Pieces } from './CutLineTable.tsx';
 import { Button, css, Field, InlineRefusal, Sr } from './fields.tsx';
 
 const pointText = (p: readonly [number, number]): string =>
@@ -22,18 +18,6 @@ const focusFirstPiece =
       ? id('name', outcome.effect.pieceIds[0] ?? '')
       : fallback;
 
-function Pieces({ pieces }: { pieces: readonly ValidPolygon[] }) {
-  return (
-    <ol className="pe:m-0 pe:pl-6 pe:text-sm pe:text-gray-900">
-      {pieces.map((p, i) => (
-        <li key={i} className={css.number}>
-          {UI.pieceText(i, formatArea(area2(p)))}
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 /** Split plan (several cut lines, one undo step) and divide by area for the selected parcel. */
 export function SplitPanel({ editor, parcel }: { editor: EditorController; parcel: Parcel }) {
   const { state, run, id } = editor;
@@ -42,7 +26,14 @@ export function SplitPanel({ editor, parcel }: { editor: EditorController; parce
 
   if (draft.kind === 'split-plan' && draft.targetId === parcel.id) {
     return (
-      <PlanEditor editor={editor} parcel={parcel} lines={draft.lines} preview={draft.preview} />
+      <PlanEditor
+        editor={editor}
+        parcel={parcel}
+        lines={draft.lines}
+        preview={draft.preview}
+        pendingLine={draft.pendingLine}
+        pendingPreview={draft.pendingPreview}
+      />
     );
   }
   if (draft.kind === 'divide-preview' && draft.targetId === parcel.id) {
@@ -112,45 +103,22 @@ function PlanEditor({
   parcel,
   lines,
   preview,
+  pendingLine,
+  pendingPreview,
 }: {
   editor: EditorController;
   parcel: Parcel;
-  lines: readonly GridLine[];
+  lines: readonly CutLine[];
   preview: Extract<EditorController['state']['draft'], { kind: 'split-plan' }>['preview'];
+  pendingLine: Extract<EditorController['state']['draft'], { kind: 'split-plan' }>['pendingLine'];
+  pendingPreview: Extract<
+    EditorController['state']['draft'],
+    { kind: 'split-plan' }
+  >['pendingPreview'];
 }) {
   const { run, id } = editor;
   const source = id('plan');
-  const fieldIds = ['start-east', 'start-north', 'end-east', 'end-north'] as const;
-  const labels = [UI.startEast, UI.startNorth, UI.endEast, UI.endNorth];
-  const [texts, setTexts] = useState(['', '', '', '']);
-  const [errors, setErrors] = useState<(string | null)[]>([null, null, null, null]);
-
-  const addLine = (event: FormEvent): void => {
-    event.preventDefault();
-    const values = texts.map(parseMetres);
-    setErrors(values.map((v) => (v === undefined ? UI.coordinateInvalid : null)));
-    const [ax, ay, bx, by] = values;
-    if (ax === undefined || ay === undefined || bx === undefined || by === undefined) {
-      editor.say(UI.coordinateInvalid, 'alert');
-      return;
-    }
-    run(
-      {
-        type: 'addPlanLine',
-        line: [
-          [ax, ay],
-          [bx, by],
-        ],
-      },
-      {
-        source,
-        focus: (o) => {
-          if (o.ok) setTexts(['', '', '', '']);
-          return id('plan', fieldIds[0]);
-        },
-      },
-    );
-  };
+  const eastId = id('plan-add', 'east');
 
   return (
     <section className={css.section} aria-labelledby={id('plan-heading')}>
@@ -162,53 +130,106 @@ function PlanEditor({
       {lines.length === 0 ? (
         <p className={`pe:m-0 ${css.hint}`}>{UI.noLines}</p>
       ) : (
-        <ol className="pe:m-0 pe:flex pe:list-none pe:flex-col pe:gap-1 pe:p-0">
+        <ol className="pe:m-0 pe:flex pe:list-none pe:flex-col pe:gap-2 pe:p-0">
           {lines.map((l, i) => (
-            <li key={i} className="pe:flex pe:flex-wrap pe:items-center pe:gap-2 pe:text-sm">
-              <span className={css.number}>{UI.lineText(i, pointText(l[0]), pointText(l[1]))}</span>
-              <Button
-                id={id('plan', 'line', i, 'remove')}
-                onClick={() =>
-                  run(
-                    { type: 'removePlanLine', index: i },
-                    {
-                      source,
-                      focus: (o) =>
-                        o.ok && lines.length > 1
-                          ? id('plan', 'line', Math.min(i, lines.length - 2), 'remove')
-                          : id('plan', fieldIds[0]),
-                    },
-                  )
-                }
-              >
-                {UI.remove}
-                <Sr>{UI.lineSr(i)}</Sr>
-              </Button>
+            <li key={i} className="pe:flex pe:flex-col pe:gap-1 pe:text-sm">
+              <div className="pe:flex pe:flex-wrap pe:items-center pe:gap-2">
+                <span className={css.number}>
+                  {UI.lineText(i, l.length, l.map(pointText).join(' → '))}
+                </span>
+                <Button
+                  id={id('plan', 'line', i, 'remove')}
+                  onClick={() =>
+                    run(
+                      { type: 'removePlanLine', index: i },
+                      {
+                        source,
+                        focus: (o) =>
+                          o.ok && lines.length > 1
+                            ? id('plan', 'line', Math.min(i, lines.length - 2), 'remove')
+                            : eastId,
+                      },
+                    )
+                  }
+                >
+                  {UI.remove}
+                  <Sr>{UI.lineSr(i)}</Sr>
+                </Button>
+              </div>
+              <details className="pe:pl-2">
+                <summary className="pe:cursor-pointer pe:text-sm pe:font-medium pe:text-blue-800 pe:focus-visible:outline-3 pe:focus-visible:outline-offset-2 pe:focus-visible:outline-blue-700">
+                  {UI.editPoints}
+                  <Sr>{UI.editPointsSr(i)}</Sr>
+                </summary>
+                <div className="pe:mt-2 pe:flex pe:flex-col pe:gap-2">
+                  <CutLinePointsTable
+                    editor={editor}
+                    points={l}
+                    source={source}
+                    idPrefix={`plan-line-${i}-pt`}
+                    lineIndex={i}
+                    emptyFocusId={id('plan', 'line', i, 'remove')}
+                  />
+                </div>
+              </details>
             </li>
           ))}
         </ol>
       )}
-      <form onSubmit={addLine} noValidate>
-        <fieldset className={css.fieldset}>
-          <legend className={css.legend}>{UI.addLineLegend}</legend>
-          <div className={css.row}>
-            {fieldIds.map((f, k) => (
-              <Field
-                key={f}
-                id={id('plan', f)}
-                label={labels[k] ?? f}
-                value={texts[k] ?? ''}
-                onChange={(text) => setTexts((t) => t.with(k, text))}
-                error={errors[k] ?? null}
-              />
-            ))}
-            <Button type="submit">{UI.addLine}</Button>
-          </div>
-        </fieldset>
-      </form>
+      <h3 className="pe:m-0 pe:text-sm pe:font-semibold">{UI.newCutLineHeading}</h3>
+      <p className={`pe:m-0 ${css.hint}`}>{UI.cutPointsPlaced(pendingLine.length)}</p>
+      {pendingLine.length === 0 ? null : (
+        <CutLinePointsTable
+          editor={editor}
+          points={pendingLine}
+          source={source}
+          idPrefix="plan-pt"
+          emptyFocusId={eastId}
+        />
+      )}
+      <CutPointAddForm editor={editor} source={source} idPrefix="plan-add" />
+      <div className={css.row}>
+        <Button
+          id={id('plan', 'finish-line')}
+          aria-keyshortcuts="Enter"
+          onClick={() =>
+            run(
+              { type: 'finishCutLine' },
+              { source, focus: (o) => (o.ok ? eastId : id('plan', 'finish-line')) },
+            )
+          }
+        >
+          {UI.finishLine}
+        </Button>
+        <Button
+          id={id('plan', 'undo-point')}
+          onClick={() =>
+            run({ type: 'removeLastCutPoint' }, { source, focus: () => id('plan', 'undo-point') })
+          }
+        >
+          {UI.removeLastPoint}
+        </Button>
+        <Button
+          id={id('plan', 'clear-line')}
+          onClick={() => run({ type: 'cancelCutLine' }, { source, focus: () => eastId })}
+        >
+          {UI.clearLine}
+        </Button>
+      </div>
       <InlineRefusal text={editor.refusalFor(source)} />
       <h3 className="pe:m-0 pe:text-sm pe:font-semibold">{UI.previewHeading}</h3>
-      {preview.ok ? (
+      {pendingLine.length >= 2 && pendingPreview !== null ? (
+        pendingPreview.ok ? (
+          <Pieces pieces={pendingPreview.pieces} />
+        ) : (
+          <>
+            <p className={`pe:m-0 ${css.hint}`}>
+              {UI.cannotFinishCut(REASON_TEXT[pendingPreview.reason])}
+            </p>
+            {preview.ok ? <Pieces pieces={preview.pieces} /> : null}
+          </>
+        )
+      ) : preview.ok ? (
         <Pieces pieces={preview.pieces} />
       ) : (
         <p className={`pe:m-0 ${css.hint}`}>{UI.cannotApply(REASON_TEXT[preview.reason])}</p>

@@ -114,22 +114,30 @@ describe('ParcelMap (MapLibre 6 + Terra Draw)', () => {
     near(placed[1]?.lngLat ?? [], pixelToLngLat([400, 120], center, zoom, size));
   });
 
-  test('a cut line is two single clicks: both end points reported, then the line', async () => {
+  test('a cut line is single clicks finished by clicking the last point again', async () => {
     const { canvas, placed, finished } = await renderEditor('cut');
-    const ends: [number, number][] = [
+    const points: [number, number][] = [
       [60, 256],
+      [256, 200],
       [450, 300],
     ];
-    await userEvent.click(canvas, { position: { x: ends[0]![0], y: ends[0]![1] } });
+    for (const [x, y] of points) {
+      await userEvent.click(canvas, { position: { x, y } });
+    }
+    expect(placed.map((p) => p.kind)).toEqual(['cut-end', 'cut-end', 'cut-end']);
+    placed.forEach((p, i) =>
+      near(p.lngLat, pixelToLngLat(points[i] ?? [0, 0], center, zoom, size)),
+    );
     expect(finished).toHaveLength(0);
-    await userEvent.click(canvas, { position: { x: ends[1]![0], y: ends[1]![1] } });
 
-    expect(placed.map((p) => p.kind)).toEqual(['cut-end', 'cut-end']);
-    placed.forEach((p, i) => near(p.lngLat, pixelToLngLat(ends[i] ?? [0, 0], center, zoom, size)));
+    // Clicking the last point again finishes the polyline without adding a fourth point.
+    const last = points[points.length - 1]!;
+    await userEvent.click(canvas, { position: { x: last[0], y: last[1] } });
+    expect(placed).toHaveLength(3);
     expect(finished).toHaveLength(1);
     const shape = finished[0];
     if (shape?.kind !== 'cut') throw new Error('expected a cut line');
-    expect(shape.line).toHaveLength(2);
+    expect(shape.line).toHaveLength(3);
     shape.line.forEach((p, i) => near(p, placed[i]?.lngLat ?? []));
   });
 });

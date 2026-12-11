@@ -98,12 +98,29 @@ export default async function pointer(ctx: ScenarioContext): Promise<Assertion[]
   );
   const valueBefore = await settledDraftJson(page, (json) => json !== valueCreated);
 
-  // Cut: two clicks, above and below the parcel.
+  // Bent cut: three clicks (above, interior bend, below), verify live preview, then click the last point to finish.
   await page.getByRole('radio', { name: 'Cut line' }).click();
   const cutX = Math.round(((corners[0]?.[0] ?? 0) + (corners[1]?.[0] ?? 0)) / 2);
   await canvas.click({ position: { x: cutX, y: 20 } });
-  await waitForStatus(page, 'Start of the cut line placed. Click the end point.');
-  await canvas.click({ position: { x: cutX, y: 370 } });
+  await waitForStatus(page, 'Cut point 1 placed.');
+  await canvas.click({ position: { x: cutX + 40, y: 200 } });
+  await waitForStatus(page, /^Cut point 2 placed\. Cannot finish yet:/);
+  await canvas.click({ position: { x: cutX - 10, y: 370 } });
+  const previewStatus = await waitForStatus(page, /^Cut point 3 placed\. Preview: 2 pieces \(/);
+  const cutRegion = page.getByRole('region', { name: 'Cut line for Parcel 1' });
+  const previewVisible =
+    ((await cutRegion.textContent()) ?? '').includes('Piece 1:') &&
+    ((await cutRegion.textContent()) ?? '').includes('Piece 2:');
+  out.push(
+    check(
+      'bent cut live preview: placing 3 clicks shows 2 preview pieces before finishing',
+      previewVisible,
+      previewStatus,
+    ),
+  );
+  out.push(await demo.axe('bent cut line with live preview'));
+  // Click on the last point again to finish the bent cut.
+  await canvas.click({ position: { x: cutX - 10, y: 370 } });
   const split = await waitForStatus(page, /^Parcel 1 split into 2 pieces: /);
   const valueAfter = await settledDraftJson(page, (json) => json !== valueBefore);
   const names = await parcelNames(page);
@@ -114,10 +131,12 @@ export default async function pointer(ctx: ScenarioContext): Promise<Assertion[]
   const bound2 = snapBound2(edited);
   out.push(
     check(
-      'single cut: exactly two pieces',
+      'bent cut: exactly two pieces sharing the interior bend vertex',
       names.join() === 'Parcel 1.1,Parcel 1.2' &&
+        piece1.length >= 5 &&
+        piece2.length >= 5 &&
         (JSON.parse(valueAfter) as { features: unknown[] }).features.length === 2,
-      `${split} Names: ${names.join(', ')}.`,
+      `${split} Names: ${names.join(', ')}; corners ${piece1.length} and ${piece2.length}.`,
     ),
   );
   out.push(

@@ -45,6 +45,39 @@ describe('mapData', () => {
     ]);
   });
 
+  test('a cut line in progress shows its points, outline and live preview pieces', () => {
+    const s1 = run(
+      stateWith(field),
+      { type: 'placeCutPoint', parcelId: 'f', point: m(50, -5) },
+      { type: 'placeCutPoint', point: m(60, 20) },
+    );
+    const d1 = mapData(s1);
+    expect(d1.draft.features.map((f) => f.geometry.type)).toEqual(['LineString', 'Point', 'Point']);
+    expect(d1.draft.features[2]?.properties['last']).toBe(true);
+    expect(d1.preview.features).toHaveLength(0);
+
+    const s2 = run(s1, { type: 'placeCutPoint', point: m(50, 45) });
+    const d2 = mapData(s2);
+    expect(d2.draft.features).toHaveLength(4);
+    expect(d2.preview.features).toHaveLength(2);
+    expect(d2.parcels.features[0]?.properties['target']).toBe(true);
+  });
+
+  test('a split plan with a pending polyline shows the live combined preview', () => {
+    const s = run(
+      stateWith(field),
+      { type: 'startSplitPlan', parcelId: 'f' },
+      { type: 'addPlanLine', line: line(m(50, -5), m(50, 45)) },
+      { type: 'placeCutPoint', point: m(-5, 20) },
+      { type: 'placeCutPoint', point: m(50, 25) },
+      { type: 'placeCutPoint', point: m(105, 20) },
+    );
+    const d = mapData(s);
+    expect(d.lines.features).toHaveLength(1);
+    expect(d.draft.features).toHaveLength(4);
+    expect(d.preview.features).toHaveLength(4);
+  });
+
   test('bounds cover all parcels; none without parcels', () => {
     expect(parcelBounds(stateWith())).toBeNull();
     const b = parcelBounds(stateWith(field, other));

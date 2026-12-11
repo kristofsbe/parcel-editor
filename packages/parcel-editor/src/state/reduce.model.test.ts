@@ -54,7 +54,7 @@ function checkInvariants(state: EditorState): void {
   expect(sharedEdgeMismatches(polys)).toEqual([]);
   if (state.selection !== null) expect(ids.has(state.selection)).toBe(true);
   const d = state.draft;
-  if (d.kind === 'split-plan' || d.kind === 'divide-preview')
+  if (d.kind === 'cutting' || d.kind === 'split-plan' || d.kind === 'divide-preview')
     expect(ids.has(d.targetId)).toBe(true);
 }
 
@@ -101,6 +101,21 @@ function lineThrough(b: Box, fx: number, fy: number, angleDeg: number): GridLine
     [Math.round(cx - dx), Math.round(cy - dy)],
     [Math.round(cx + dx), Math.round(cy + dy)],
   ];
+}
+
+/** A bent 3-point polyline through the box, with an interior bend offset. */
+function bentLineThrough(
+  b: Box,
+  fx: number,
+  fy: number,
+  angleDeg: number,
+  bend: number,
+): GridPoint[] {
+  const [a, c] = lineThrough(b, fx, fy, angleDeg);
+  const mx = Math.round((a[0] + c[0]) / 2);
+  const my = Math.round((a[1] + c[1]) / 2);
+  const rad = ((angleDeg + 90) * Math.PI) / 180;
+  return [a, [mx + Math.round(Math.cos(rad) * bend), my + Math.round(Math.sin(rad) * bend)], c];
 }
 
 const WORLD: Box = {
@@ -158,21 +173,25 @@ function checkTopologyRule(before: EditorState, after: EditorState, command: Com
       break;
     }
     case 'cut':
+    case 'finishCutLine':
     case 'applySplitPlan':
     case 'divideByArea': {
       const id =
         command.type === 'applySplitPlan' && before.draft.kind === 'split-plan'
           ? before.draft.targetId
-          : 'parcelId' in command
-            ? command.parcelId
-            : undefined;
+          : command.type === 'finishCutLine' && before.draft.kind === 'cutting'
+            ? before.draft.targetId
+            : 'parcelId' in command
+              ? command.parcelId
+              : undefined;
       if (after.document === before.document) break;
       expect(after.document.parcels.some((p) => p.id === id)).toBe(false);
       const pieces = after.document.parcels.filter(
         (p) => p.parentId === id && !before.document.parcels.includes(p),
       );
       expect(pieces.length).toBeGreaterThanOrEqual(2);
-      if (command.type === 'cut') expect(pieces).toHaveLength(2);
+      if (command.type === 'cut' || command.type === 'finishCutLine')
+        expect(pieces).toHaveLength(2);
       // Every edge the parent shared with a neighbour is now a chain of edges
       // the neighbour shares with the pieces: no gap, no sliver.
       const parent = target(id);
@@ -381,16 +400,74 @@ const commands = [
       ([p]) =>
         new Step('deleteParcel', (s) => ({ type: 'deleteParcel', parcelId: parcelId(s, p) })),
     ),
-  fc.tuple(pick, frac, frac, angle).map(
-    ([p, fx, fy, a]) =>
-      new Step('cut', (s) => {
-        const parcel = pickParcel(s, p);
-        const box = parcel ? boxOf(vertices(parcel.polygon)) : WORLD;
-        return {
-          type: 'cut',
-          parcelId: parcel?.id ?? 'missing',
-          line: lineThrough(box, fx, fy, a),
-        };
+  fc
+    .tuple(
+      pick,
+      frac,
+      frac,
+      angle,
+      fc.option(fc.integer({ min: -12_000, max: 12_000 }), { nil: undefined }),
+    )
+    .map(
+      ([p, fx, fy, a, bend]) =>
+        new Step('cut', (s) => {
+          const parcel = pickParcel(s, p);
+          const box = parcel ? boxOf(vertices(parcel.polygon)) : WORLD;
+          return {
+            type: 'cut',
+            parcelId: parcel?.id ?? 'missing',
+            line:
+              bend === undefined
+                ? lineThrough(box, fx, fy, a)
+                : bentLineThrough(box, fx, fy, a, bend),
+          };
+        }),
+    ),
+  fc
+    .tuple(
+      pick,
+      frac,
+      frac,
+      angle,
+      fc.integer({ min: -10_000, max: 10_000 }),
+      fc.constantFrom(0, 1000),
+    )
+    .map(
+      ([p, fx, fy, a, bend, snapMm]) =>
+        new Step('bentCutDraft', (s) => {
+          const parcel = pickParcel(s, p);
+          const box = parcel ? boxOf(vertices(parcel.polygon)) : WORLD;
+          const pts = bentLineThrough(box, fx, fy, a, bend);
+          const id = parcel?.id ?? 'missing';
+          return [
+            { type: 'cancelDraft' },
+            { type: 'placeCutPoint', parcelId: id, point: pts[0]!, snapMm },
+            { type: 'placeCutPoint', point: pts[1]!, snapMm },
+            { type: 'placeCutPoint', point: pts[2]!, snapMm },
+            { type: 'finishCutLine' },
+          ];
+        }),
+    ),
+  fc.tuple(pick, frac, frac, delta).map(
+    ([idx, fx, fy, d]) =>
+      new Step('editCutDraft', (s) => {
+        const pts =
+          s.draft.kind === 'cutting'
+            ? s.draft.points
+            : s.draft.kind === 'split-plan'
+              ? s.draft.pendingLine
+              : [];
+        const i = pts.length === 0 ? 0 : idx % pts.length;
+        const base = pts[i] ?? [
+          WORLD.minX + Math.round((WORLD.maxX - WORLD.minX) * fx),
+          WORLD.minY + Math.round((WORLD.maxY - WORLD.minY) * fy),
+        ];
+        const kind = idx % 4;
+        if (kind === 0)
+          return { type: 'setCutPointCoordinate', index: i, point: [base[0] + d, base[1] - d] };
+        if (kind === 1) return { type: 'insertCutPoint', index: i };
+        if (kind === 2) return { type: 'removeCutPoint', index: i };
+        return { type: 'cancelCutLine' };
       }),
   ),
   fc
@@ -399,14 +476,47 @@ const commands = [
       ([p]) =>
         new Step('startSplitPlan', (s) => ({ type: 'startSplitPlan', parcelId: parcelId(s, p) })),
     ),
-  fc.tuple(frac, frac, angle).map(
-    ([fx, fy, a]) =>
-      new Step('addPlanLine', (s) => {
-        const d = s.draft;
-        const target =
-          d.kind === 'split-plan' ? s.document.parcels.find((q) => q.id === d.targetId) : undefined;
-        const box = target ? boxOf(vertices(target.polygon)) : WORLD;
-        return { type: 'addPlanLine', line: lineThrough(box, fx, fy, a) };
+  fc
+    .tuple(
+      frac,
+      frac,
+      angle,
+      fc.option(fc.integer({ min: -10_000, max: 10_000 }), { nil: undefined }),
+    )
+    .map(
+      ([fx, fy, a, bend]) =>
+        new Step('addPlanLine', (s) => {
+          const d = s.draft;
+          const target =
+            d.kind === 'split-plan'
+              ? s.document.parcels.find((q) => q.id === d.targetId)
+              : undefined;
+          const box = target ? boxOf(vertices(target.polygon)) : WORLD;
+          return {
+            type: 'addPlanLine',
+            line:
+              bend === undefined
+                ? lineThrough(box, fx, fy, a)
+                : bentLineThrough(box, fx, fy, a, bend),
+          };
+        }),
+    ),
+  fc.tuple(pick, pick, delta).map(
+    ([li, pi, d]) =>
+      new Step('editPlanLine', (s) => {
+        if (s.draft.kind !== 'split-plan' || s.draft.lines.length === 0) {
+          return { type: 'removePlanLinePoint', lineIndex: 0, index: 0 };
+        }
+        const lineIndex = li % s.draft.lines.length;
+        const l = s.draft.lines[lineIndex]!;
+        const index = pi % l.length;
+        const pt = l[index]!;
+        const mode = (li + pi) % 3;
+        if (mode === 0) {
+          return { type: 'setPlanLinePoint', lineIndex, index, point: [pt[0] + d, pt[1] - d] };
+        }
+        if (mode === 1) return { type: 'insertPlanLinePoint', lineIndex, index };
+        return { type: 'removePlanLinePoint', lineIndex, index };
       }),
   ),
   fc.tuple(pick).map(
@@ -597,6 +707,7 @@ test('random command sequences keep every invariant; undo and redo are exact', (
     'removeCorner:ok:neighbours',
     'cut:ok:neighbours',
     'cut:cut-more-than-two-pieces',
+    'finishCutLine:ok:neighbours',
     'applySplitPlan:ok:neighbours',
     'applySplitPlan:piece-below-minimum-area',
     'divideByArea:ok:neighbours',

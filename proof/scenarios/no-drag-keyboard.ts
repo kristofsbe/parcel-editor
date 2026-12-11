@@ -1,7 +1,7 @@
 // Click-only and keyboard-only scenario, in the demo app: the same parcel
 // done two ways.
 //   (a) Click only: draw with single map clicks, remove a corner with its
-//       button, cut with two clicks, undo and redo with the buttons. No drag.
+//       button, bent cut with clicks, undo and redo with the buttons. No drag.
 //   (b) Keyboard only, after a fresh page load: no mouse input at all. Type
 //       the corners of the parcel from (a), change a coordinate in the corner
 //       table, try a coordinate that would make the outline cross itself
@@ -129,11 +129,15 @@ export default async function noDragKeyboard(ctx: ScenarioContext): Promise<Asse
   );
   const clickParentValue = await settledDraftJson(page, (json) => json !== drawnValue);
 
-  // Cut with two clicks, above and below the parcel.
+  // Bent cut with three clicks (above, interior bend, below), then click the last point again to finish.
   await page.getByRole('radio', { name: 'Cut line' }).click();
   const cutX = Math.round(((clicks[0]?.[0] ?? 0) + (clicks[1]?.[0] ?? 0)) / 2 + jitter());
   await canvas.click({ position: { x: cutX, y: 20 } });
-  await waitForStatus(page, 'Start of the cut line placed. Click the end point.');
+  await waitForStatus(page, 'Cut point 1 placed.');
+  await canvas.click({ position: { x: cutX + 25, y: 200 } });
+  await waitForStatus(page, /^Cut point 2 placed\./);
+  await canvas.click({ position: { x: cutX, y: 370 } });
+  await waitForStatus(page, /^Cut point 3 placed\. Preview: 2 pieces \(/);
   await canvas.click({ position: { x: cutX, y: 370 } });
   const split = await waitForStatus(page, new RegExp(`^${PARCEL} split into 2 pieces: `));
   const clickPieces = [await cornersOf(page, `${PARCEL}.1`), await cornersOf(page, `${PARCEL}.2`)];
@@ -294,7 +298,7 @@ export default async function noDragKeyboard(ctx: ScenarioContext): Promise<Asse
     ),
   );
 
-  // Split with a typed cut line: a grid north-south line through the middle.
+  // Split with a typed bent cut line: three points through the middle with an interior bend.
   const easts = movedCorners.map((c) => toMm(c.east));
   const norths = movedCorners.map((c) => toMm(c.north));
   const minE = easts.reduce((a, b) => (a < b ? a : b));
@@ -302,24 +306,37 @@ export default async function noDragKeyboard(ctx: ScenarioContext): Promise<Asse
   const minN = norths.reduce((a, b) => (a < b ? a : b));
   const maxN = norths.reduce((a, b) => (a > b ? a : b));
   const span = maxE - minE;
-  const cutEast = metres(minE + (span * BigInt(40 + Math.floor(random() * 21))) / 100n);
-  const line = [cutEast, metres(maxN + 10_000n), cutEast, metres(minN - 10_000n)];
+  const cutEastMm = minE + (span * BigInt(40 + Math.floor(random() * 21))) / 100n;
+  const cutEast = metres(cutEastMm);
+  const bendEast = metres(cutEastMm + 4_000n);
+  const midNorth = metres((minN + maxN) / 2n);
+  const cutPoints: [string, string][] = [
+    [cutEast, metres(maxN + 10_000n)],
+    [bendEast, midNorth],
+    [cutEast, metres(minN - 10_000n)],
+  ];
   await tabTo(page, page.getByRole('button', { name: 'Start split plan', exact: true }));
   await page.keyboard.press('Enter');
   await waitForStatus(page, `Split plan for ${PARCEL}. Add cut lines.`);
   const planHeading = page.getByRole('heading', { name: `Split plan for ${PARCEL}` });
   const focusOnPlan = await hasFocus(planHeading);
   await step('Start split plan');
-  const startEast = page.getByRole('textbox', { name: 'Start east (m)', exact: true });
-  await tabTo(page, startEast);
-  for (const [i, text] of line.entries()) {
-    if (i > 0) await page.keyboard.press('Tab');
-    await retype(page, text);
+  const planEast = page.getByRole('textbox', { name: 'East (m)', exact: true });
+  const planNorth = page.getByRole('textbox', { name: 'North (m)', exact: true });
+  for (const [i, [e, n]] of cutPoints.entries()) {
+    await tabTo(page, planEast);
+    await retype(page, e);
+    await page.keyboard.press('Tab');
+    if (!(await hasFocus(planNorth))) throw new Error('Tab from East did not reach North');
+    await retype(page, n);
+    await page.keyboard.press('Enter');
+    await waitForStatus(page, new RegExp(`^Cut point ${i + 1} placed\\.`));
   }
+  await tabTo(page, page.getByRole('button', { name: 'Finish line', exact: true }));
   await page.keyboard.press('Enter');
   const planned = await waitForStatus(page, /^Split plan: 1 line, 2 pieces: .+\.$/);
-  const focusOnLineForm = await hasFocus(startEast);
-  await step('Add line (Enter)');
+  const focusOnLineForm = await hasFocus(planEast);
+  await step('Finish line (Enter)');
   await tabTo(page, page.getByRole('button', { name: 'Apply split plan', exact: true }));
   await page.keyboard.press('Enter');
   const kbSplit = await waitForStatus(page, new RegExp(`^${PARCEL} split into 2 pieces: `));
@@ -330,9 +347,9 @@ export default async function noDragKeyboard(ctx: ScenarioContext): Promise<Asse
   const splitValue = await settledDraftJson(page, (json) => json !== movedValue);
   out.push(
     check(
-      'keyboard only: focus goes to the plan, back to the line form, then to the first piece',
+      'keyboard only: focus goes to the plan, back to the point form, then to the first piece',
       focusOnPlan && focusOnLineForm && focusOnPiece,
-      `plan heading: ${focusOnPlan}; Start east after Add line: ${focusOnLineForm}; Name of ${PARCEL}.1 after Apply: ${focusOnPiece}`,
+      `plan heading: ${focusOnPlan}; East (m) after Finish line: ${focusOnLineForm}; Name of ${PARCEL}.1 after Apply: ${focusOnPiece}`,
     ),
   );
   out.push(await demo.axe('keyboard only, after the split'));
@@ -388,6 +405,7 @@ export default async function noDragKeyboard(ctx: ScenarioContext): Promise<Asse
     ['parcel created', new RegExp(`^polite: ${PARCEL} created, .+\\.$`)],
     ['corner moved', new RegExp(`^polite: Corner \\d of ${PARCEL} moved\\. Area .+\\.$`)],
     ['refusal', /^assertive: Coordinate not changed: the outline would cross itself\.$/],
+    ['cut point preview', /^polite: Cut point 3 placed\. Preview: 2 pieces /],
     ['plan preview', /^polite: Split plan: 1 line, 2 pieces: /],
     ['split', new RegExp(`^polite: ${PARCEL} split into 2 pieces: `)],
     ['undo', /^polite: Undone\.$/],

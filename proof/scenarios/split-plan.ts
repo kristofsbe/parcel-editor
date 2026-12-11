@@ -43,32 +43,30 @@ export default async function splitPlan(ctx: ScenarioContext): Promise<Assertion
   await waitForStatus(page, `Split plan for ${FIELD}. Add cut lines.`);
 
   // North field has four corners. In its own frame (u along its first edge,
-  // v along its last, 0..1 inside), two lines cross like an X and a third,
-  // across u, crosses both west of their crossing. Every line starts and
-  // ends outside the field: 3 lines, 7 pieces.
+  // v along its last, 0..1 inside), line 1 is a bent 3-point polyline running
+  // SW to NE, line 2 runs NW to SE crossing line 1 east of u = 0.50, and
+  // line 3 runs across u = 0.25..0.30 crossing both west of their crossing.
+  // Every line starts and ends outside the field: 3 lines (one bent), 7 pieces.
   const j = (): number => jitter(5) / 100;
-  const lines: [[number, number], [number, number]][] = [
+  const lines: [number, number][][] = [
     [
-      [-0.05, 0.1 + j()],
-      [1.05, 0.9 - j()],
+      [-0.05, 0.15 + j()],
+      [0.5, 0.38],
+      [1.05, 0.85 - j()],
     ],
     [
-      [-0.05, 0.9 - j()],
-      [1.05, 0.1 + j()],
+      [-0.05, 0.85 - j()],
+      [1.05, 0.15 + j()],
     ],
   ];
-  const across = 0.3 + j();
+  const across = 0.25 + j();
   lines.push([
     [across, -0.05],
     [across, 1.05],
   ]);
-  const typed = lines.map(([[au, av], [bu, bv]]) => [
-    quadPoint(parent, au, av),
-    quadPoint(parent, bu, bv),
-  ]);
-  for (const [i, [start, end]] of typed.entries()) {
-    if (start === undefined || end === undefined) throw new Error('line without ends');
-    await addPlanLine(page, i + 1, start, end);
+  const typed = lines.map((pts) => pts.map(([u, v]) => quadPoint(parent, u, v)));
+  for (const [i, pts] of typed.entries()) {
+    await addPlanLine(page, i + 1, pts);
   }
   const planned = await waitForStatus(page, /^Split plan: 3 lines, \d+ pieces: .+\.$/);
   const preview = page.getByRole('region', { name: `Split plan for ${FIELD}` });

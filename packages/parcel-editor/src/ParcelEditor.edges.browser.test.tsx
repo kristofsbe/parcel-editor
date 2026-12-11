@@ -93,7 +93,11 @@ describe('ParcelEditor: touch taps', () => {
     await vi.waitFor(() => expect(ui!.status()).toMatch(/^Parcel 1 created/));
     await userEvent.click(page.getByRole('radio', { name: 'Cut line' }));
     tap(canvas, pixel(m(50, -10)));
-    await vi.waitFor(() => expect(ui!.status()).toMatch(/^Start of the cut line/));
+    await vi.waitFor(() => expect(ui!.status()).toBe('Cut point 1 placed.'));
+    tap(canvas, pixel(m(55, 20)));
+    await vi.waitFor(() => expect(ui!.status()).toMatch(/^Cut point 2 placed\./));
+    tap(canvas, pixel(m(50, 50)));
+    await vi.waitFor(() => expect(ui!.status()).toMatch(/^Cut point 3 placed\. Preview: 2 pieces/));
     tap(canvas, pixel(m(50, 50)));
     await vi.waitFor(() => expect(spy.values).toHaveLength(2));
     expect(names(host)).toHaveLength(2);
@@ -146,7 +150,10 @@ describe('ParcelEditor: random clicks', () => {
           await radio('Cut line');
           tap(canvas, anywhere());
           await new Promise((r) => setTimeout(r, 0));
-          tap(canvas, anywhere());
+          const end = anywhere();
+          tap(canvas, end);
+          await new Promise((r) => setTimeout(r, 0));
+          tap(canvas, end);
         } else if (k === 5) {
           await radio(['Select a parcel', 'Draw a parcel', 'Cut line'][next(3)] ?? 'Cut line');
         } else if (k === 6 && document.querySelector('[id$="-draw-finish"]') !== null) {
@@ -327,17 +334,29 @@ describe('ParcelEditor: shortcuts inside fields', () => {
     await vi.waitFor(() => expect(ui!.host.textContent).toContain('0 corners placed.'));
   });
 
-  test('Ctrl+Z in a non-empty add-line field does not undo the document', async () => {
+  test('Ctrl+Z in a non-empty add-point field does not undo the document; Escape clears pending line first', async () => {
     ui = await renderEditor({ defaultValue: valueOf(field, neighbour) }, view);
     await userEvent.click(page.getByRole('button', { name: 'Select Field' }));
     await userEvent.fill(page.getByLabelText('Name of Field'), 'Renamed');
     await userEvent.keyboard('{Enter}');
     await vi.waitFor(() => expect(names(ui!.host)).toContain('Renamed'));
     await userEvent.click(page.getByRole('button', { name: 'Start split plan' }));
-    await userEvent.click(page.getByLabelText('Start east (m)'));
+    await userEvent.click(page.getByLabelText('East (m)', { exact: true }));
     await userEvent.keyboard('650');
     await userEvent.keyboard('{Control>}z{/Control}');
     expect(names(ui.host)).toContain('Renamed');
+
+    // Add a point to the pending line, then press Escape from an empty field: clears pending line, keeps split plan open.
+    await userEvent.fill(page.getByLabelText('East (m)', { exact: true }), '650050.000');
+    await userEvent.fill(page.getByLabelText('North (m)', { exact: true }), '669990.000');
+    await userEvent.click(page.getByRole('button', { name: 'Add point', exact: true }));
+    await vi.waitFor(() => expect(ui!.host.textContent).toContain('1 point placed.'));
+    await userEvent.keyboard('{Escape}');
+    await vi.waitFor(() => expect(ui!.status()).toBe('Cut line cancelled.'));
+    expect(page.getByRole('heading', { name: 'Split plan for Renamed' }).query()).not.toBeNull();
+    // Second Escape cancels the split plan.
+    await userEvent.keyboard('{Escape}');
+    await vi.waitFor(() => expect(ui!.status()).toBe('Split plan cancelled.'));
   });
 });
 
@@ -373,24 +392,30 @@ describe('ParcelEditor: focus after actions (keyboard only)', () => {
     await vi.waitFor(() => expect(ui!.status()).toBe('Undone.'));
     inEditor();
 
-    // Split the neighbour with a typed plan line, apply, undo with the button.
+    // Split the neighbour with a typed plan polyline, apply, undo with the button.
     await tabUntil((el) => el?.textContent === 'Select Neighbour');
     await userEvent.keyboard('{Enter}');
     await tabUntil((el) => el?.textContent === 'Start split plan');
     await userEvent.keyboard('{Enter}');
     await vi.waitFor(() => expect(ui!.status()).toMatch(/^Split plan for Neighbour/));
     inEditor();
-    for (const [label, text] of [
-      ['Start east (m)', '650120.000'],
-      ['Start north (m)', '669990.000'],
-      ['End east (m)', '650120.000'],
-      ['End north (m)', '670050.000'],
+    for (const [east, north] of [
+      ['650120.000', '669990.000'],
+      ['650125.000', '670020.000'],
+      ['650120.000', '670050.000'],
     ] as const) {
       await tabUntil(
-        (el) => el instanceof HTMLInputElement && el.labels?.[0]?.textContent === label,
+        (el) => el instanceof HTMLInputElement && el.labels?.[0]?.textContent === 'East (m)',
       );
-      await userEvent.keyboard(text);
+      await userEvent.keyboard(east);
+      await tabUntil(
+        (el) => el instanceof HTMLInputElement && el.labels?.[0]?.textContent === 'North (m)',
+      );
+      await userEvent.keyboard(north);
+      await userEvent.keyboard('{Enter}');
+      await vi.waitFor(() => expect(ui!.status()).toMatch(/^Cut point \d placed\./));
     }
+    await tabUntil((el) => el?.textContent === 'Finish line');
     await userEvent.keyboard('{Enter}');
     await vi.waitFor(() => expect(ui!.status()).toMatch(/2 pieces/));
     inEditor();

@@ -48,8 +48,32 @@ describe('axe', () => {
       expect.arrayContaining(['color-contrast', 'label', 'button-name', 'aria-allowed-attr']),
     );
 
+    await userEvent.click(page.getByRole('radio', { name: 'Cut line' }));
+    await userEvent.fill(page.getByLabelText('East (m)', { exact: true }), '650050.000');
+    await userEvent.fill(page.getByLabelText('North (m)', { exact: true }), '669995.000');
+    await userEvent.click(page.getByRole('button', { name: 'Add point', exact: true }));
+    await userEvent.fill(page.getByLabelText('East (m)', { exact: true }), '650060.000');
+    await userEvent.fill(page.getByLabelText('North (m)', { exact: true }), '670020.000');
+    await userEvent.click(page.getByRole('button', { name: 'Add point', exact: true }));
+    await userEvent.fill(page.getByLabelText('East (m)', { exact: true }), '650050.000');
+    await userEvent.fill(page.getByLabelText('North (m)', { exact: true }), '670045.000');
+    await userEvent.click(page.getByRole('button', { name: 'Add point', exact: true }));
+    expect(summary(await check(ui.host))).toEqual([]);
+    await userEvent.click(page.getByRole('button', { name: 'Cancel cut' }));
+
     await userEvent.click(page.getByRole('button', { name: 'Start split plan' }));
-    await userEvent.click(page.getByRole('button', { name: 'Add line' }));
+    await userEvent.fill(page.getByLabelText('East (m)', { exact: true }), '650050.000');
+    await userEvent.fill(page.getByLabelText('North (m)', { exact: true }), '669995.000');
+    await userEvent.click(page.getByRole('button', { name: 'Add point', exact: true }));
+    await userEvent.fill(page.getByLabelText('East (m)', { exact: true }), '650060.000');
+    await userEvent.fill(page.getByLabelText('North (m)', { exact: true }), '670020.000');
+    await userEvent.click(page.getByRole('button', { name: 'Add point', exact: true }));
+    await userEvent.fill(page.getByLabelText('East (m)', { exact: true }), '650050.000');
+    await userEvent.fill(page.getByLabelText('North (m)', { exact: true }), '670045.000');
+    await userEvent.click(page.getByRole('button', { name: 'Add point', exact: true }));
+    expect(summary(await check(ui.host))).toEqual([]);
+    await userEvent.click(page.getByRole('button', { name: 'Finish line', exact: true }));
+    await userEvent.click(page.getByRole('button', { name: 'Finish line', exact: true }));
     expect(summary(await check(ui.host))).toEqual([]);
     await userEvent.click(page.getByRole('button', { name: 'Cancel split plan' }));
 

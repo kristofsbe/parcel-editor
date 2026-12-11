@@ -311,6 +311,86 @@ describe('cut', () => {
       refusedWith(s0, { type: 'cut', parcelId: 'l', line: line(m(20, 20), m(20, 120)) }).reason,
     ).toBe('cut-endpoint-inside');
   });
+
+  test('polyline cut draft: place, bend, edit, insert, remove, live preview and finish', () => {
+    const s0 = twoFields();
+    const s1 = run(
+      s0,
+      { type: 'placeCutPoint', parcelId: 'a', point: m(25, -5) },
+      { type: 'placeCutPoint', point: m(25, 20) },
+    );
+    expect(s1.draft.kind).toBe('cutting');
+    if (s1.draft.kind !== 'cutting') throw new Error('expected cutting');
+    expect(s1.draft.preview).toMatchObject({ ok: false, reason: 'cut-endpoint-inside' });
+
+    // Adding the exit point outside produces a valid 2-piece live preview.
+    const r3 = reduce(s1, { type: 'placeCutPoint', point: m(55, 20) });
+    expect(r3.outcome.ok).toBe(true);
+    if (r3.state.draft.kind !== 'cutting') throw new Error('expected cutting');
+    expect(r3.state.draft.preview?.ok).toBe(true);
+    expect(announce({ type: 'placeCutPoint', point: m(55, 20) }, r3.outcome, r3.state)).toMatch(
+      /^Cut point 3 placed\. Preview: 2 pieces \(/,
+    );
+
+    // Edit bend point, insert midpoint, remove last point, put exit back.
+    const edited = run(
+      r3.state,
+      { type: 'setCutPointCoordinate', index: 1, point: m(20, 20) },
+      { type: 'insertCutPoint', index: 0 },
+      { type: 'removeCutPoint', index: 1 },
+      { type: 'removeLastCutPoint' },
+      { type: 'placeCutPoint', point: m(55, 30) },
+    );
+    expect(edited.draft.kind).toBe('cutting');
+    if (edited.draft.kind !== 'cutting') throw new Error('expected cutting');
+    expect(edited.draft.points).toEqual([m(25, -5), m(20, 20), m(55, 30)]);
+    expect(edited.draft.preview?.ok).toBe(true);
+
+    // Finish applies the bent cut as one undo step and updates the neighbour.
+    const fin = reduce(edited, { type: 'finishCutLine' });
+    expect(fin.outcome.ok).toBe(true);
+    expect(fin.state.draft.kind).toBe('none');
+    expect(fin.state.document.parcels).toHaveLength(3);
+    expect(vertices(byId(fin.state, 'p100').polygon)).toContainEqual(m(20, 20));
+    expect(vertices(byId(fin.state, 'p101').polygon)).toContainEqual(m(20, 20));
+    expectClean(fin.state);
+    expect(run(fin.state, { type: 'undo' }).document).toEqual(s0.document);
+  });
+
+  test('polyline cut draft: self-intersecting and re-entering cuts are refused keeping draft open', () => {
+    const s0 = stateWith(parcel('f', rect(0, 0, 100, 40), 'Field'));
+    // Self-intersecting bowtie polyline
+    const selfX = run(
+      s0,
+      { type: 'placeCutPoint', parcelId: 'f', point: m(20, -10) },
+      { type: 'placeCutPoint', point: m(80, 30) },
+      { type: 'placeCutPoint', point: m(20, 30) },
+      { type: 'placeCutPoint', point: m(80, -10) },
+    );
+    expect(refusedWith(selfX, { type: 'finishCutLine' }).reason).toBe('cut-self-intersects');
+    expect(selfX.draft.kind).toBe('cutting');
+
+    // Re-entering polyline: goes in, exits top, re-enters top, exits right
+    const reenter = run(
+      s0,
+      { type: 'placeCutPoint', parcelId: 'f', point: m(20, -10) },
+      { type: 'placeCutPoint', point: m(20, 50) },
+      { type: 'placeCutPoint', point: m(60, 50) },
+      { type: 'placeCutPoint', point: m(60, -10) },
+    );
+    expect(refusedWith(reenter, { type: 'finishCutLine' }).reason).toBe('cut-reenters-parcel');
+
+    // Cancel clears the draft; >64 points refused.
+    expect(run(selfX, { type: 'cancelCutLine' }).draft.kind).toBe('none');
+    let many = s0;
+    for (let i = 0; i < 64; i++) {
+      many = run(many, { type: 'placeCutPoint', parcelId: 'f', point: m(i, -5) });
+    }
+    expect(refusedWith(many, { type: 'placeCutPoint', point: m(64, -5) }).reason).toBe(
+      'cut-point-count',
+    );
+    expect(refusedWith(many, { type: 'insertCutPoint', index: 0 }).reason).toBe('cut-point-count');
+  });
 });
 
 describe('split plan', () => {
@@ -378,6 +458,70 @@ describe('split plan', () => {
     expect(refusedWith(s2, { type: 'addPlanLine', line: line(m(20, -1), m(20, 101)) }).reason).toBe(
       'plan-duplicate-line',
     );
+  });
+
+  test('split plan pending polyline, live preview, cancelCutLine, and editing committed plan lines', () => {
+    const s0 = stateWith(parcel('f', rect(0, 0, 100, 60), 'Field'));
+    const s1 = run(
+      s0,
+      { type: 'startSplitPlan', parcelId: 'f' },
+      { type: 'placeCutPoint', point: m(30, -5) },
+      { type: 'placeCutPoint', point: m(40, 30) },
+      { type: 'placeCutPoint', point: m(30, 65) },
+    );
+    expect(s1.draft.kind).toBe('split-plan');
+    if (s1.draft.kind !== 'split-plan') throw new Error('expected split-plan');
+    expect(s1.draft.pendingLine).toHaveLength(3);
+    expect(s1.draft.pendingPreview?.ok).toBe(true);
+
+    // Finish pending polyline adds it to lines and clears pendingLine.
+    const s2 = run(s1, { type: 'finishCutLine' });
+    if (s2.draft.kind !== 'split-plan') throw new Error('expected split-plan');
+    expect(s2.draft.lines).toHaveLength(1);
+    expect(s2.draft.pendingLine).toHaveLength(0);
+    expect(s2.draft.pendingPreview).toBeNull();
+
+    // Start a second pending line, cancelCutLine clears only pendingLine.
+    const s3 = run(
+      s2,
+      { type: 'placeCutPoint', point: m(-5, 30) },
+      { type: 'placeCutPoint', point: m(50, 20) },
+    );
+    const cleared = run(s3, { type: 'cancelCutLine' });
+    if (cleared.draft.kind !== 'split-plan') throw new Error('expected split-plan');
+    expect(cleared.draft.lines).toHaveLength(1);
+    expect(cleared.draft.pendingLine).toHaveLength(0);
+
+    // Add crossing bent line, edit point on committed line 0, insert/remove point on committed line 0.
+    const s4 = run(
+      cleared,
+      { type: 'placeCutPoint', point: m(-5, 30) },
+      { type: 'placeCutPoint', point: m(50, 20) },
+      { type: 'placeCutPoint', point: m(105, 30) },
+      { type: 'finishCutLine' },
+      { type: 'setPlanLinePoint', lineIndex: 0, index: 1, point: m(45, 30) },
+      { type: 'insertPlanLinePoint', lineIndex: 0, index: 0 },
+      { type: 'removePlanLinePoint', lineIndex: 0, index: 1 },
+    );
+    if (s4.draft.kind !== 'split-plan') throw new Error('expected split-plan');
+    expect(s4.draft.lines).toHaveLength(2);
+    expect(s4.draft.lines[0]).toEqual([m(30, -5), m(45, 30), m(30, 65)]);
+    expect(s4.draft.preview.ok && s4.draft.preview.pieces.length).toBe(4);
+
+    // Cannot remove a point from a 2-point line.
+    const twoPt = run(
+      s0,
+      { type: 'startSplitPlan', parcelId: 'f' },
+      { type: 'addPlanLine', line: line(m(50, -5), m(50, 65)) },
+    );
+    expect(refusedWith(twoPt, { type: 'removePlanLinePoint', lineIndex: 0, index: 0 }).reason).toBe(
+      'cut-point-count',
+    );
+
+    const applied = run(s4, { type: 'applySplitPlan' });
+    expect(applied.document.parcels).toHaveLength(4);
+    expectClean(applied);
+    expect(run(applied, { type: 'undo' }).document).toEqual(s0.document);
   });
 });
 

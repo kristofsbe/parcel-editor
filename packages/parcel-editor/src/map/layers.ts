@@ -93,7 +93,11 @@ export function addEditorLayers(map: MapLibreMap): void {
     type: 'line',
     source: sourceId('draft'),
     filter: ['==', ['geometry-type'], 'LineString'],
-    paint: { 'line-color': SELECTED, 'line-width': 2, 'line-dasharray': [1, 1] },
+    paint: {
+      'line-color': ['case', ['==', ['get', 'kind'], 'cut'], LINE, SELECTED],
+      'line-width': ['case', ['==', ['get', 'kind'], 'cut'], 3, 2],
+      'line-dasharray': [1, 1],
+    },
   });
   map.addLayer({
     id: 'pe-draft-points',
@@ -101,9 +105,9 @@ export function addEditorLayers(map: MapLibreMap): void {
     source: sourceId('draft'),
     filter: ['==', ['geometry-type'], 'Point'],
     paint: {
-      'circle-radius': ['case', ['get', 'first'], 7, 5],
+      'circle-radius': ['case', ['any', ['get', 'first'], ['get', 'last']], 7, 5],
       'circle-color': '#ffffff',
-      'circle-stroke-color': SELECTED,
+      'circle-stroke-color': ['case', ['==', ['get', 'kind'], 'cut'], LINE, SELECTED],
       'circle-stroke-width': 2,
     },
   });
