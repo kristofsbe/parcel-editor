@@ -5,6 +5,7 @@
  * the current document replaces it (history is cleared). Uncontrolled: pass
  * `defaultValue` (read once) and optionally `onChange`.
  */
+import type { CutLine } from '@kristofsbe/parcel-geom';
 import { useEffect, useReducer, useRef, useState } from 'react';
 import {
   announce,
@@ -19,12 +20,21 @@ import {
   type ParcelEditorValue,
   type ParcelEditorValueInput,
   type Refusal,
+  type SplitSource,
 } from './state/index.ts';
+
+export interface ParcelSplitEvent {
+  readonly via: SplitSource;
+  readonly parentId: string;
+  readonly pieceIds: readonly string[];
+  readonly lines: readonly CutLine[];
+}
 
 export interface ParcelEditorStoreOptions {
   readonly value?: ParcelEditorValueInput;
   readonly defaultValue?: ParcelEditorValueInput;
   readonly onChange?: (value: ParcelEditorValue) => void;
+  readonly onSplit?: (event: ParcelSplitEvent) => void;
 }
 
 export interface ParcelEditorStore {
@@ -75,7 +85,7 @@ function initStore(value: ParcelEditorValueInput | undefined): {
 }
 
 export function useParcelEditorStore(options: ParcelEditorStoreOptions = {}): ParcelEditorStore {
-  const { value, defaultValue, onChange } = options;
+  const { value, defaultValue, onChange, onSplit } = options;
   const [initial] = useState(() => initStore(value ?? defaultValue));
   const [store, dispatch] = useReducer(storeReducer, initial.store);
   const [seenValue, setSeenValue] = useState(value);
@@ -95,14 +105,22 @@ export function useParcelEditorStore(options: ParcelEditorStoreOptions = {}): Pa
   }
 
   const onChangeRef = useRef(onChange);
+  const onSplitRef = useRef(onSplit);
   useEffect(() => {
     onChangeRef.current = onChange;
+    onSplitRef.current = onSplit;
   });
   const notified = useRef(store.state.document);
   useEffect(() => {
     if (store.state.document === notified.current) return;
     notified.current = store.state.document;
-    if (!store.loaded) onChangeRef.current?.(toValue(store.state));
+    if (!store.loaded) {
+      if (store.outcome?.ok === true && store.outcome.effect.kind === 'split') {
+        const { via, parentId, pieceIds, lines } = store.outcome.effect;
+        onSplitRef.current?.({ via, parentId, pieceIds, lines });
+      }
+      onChangeRef.current?.(toValue(store.state));
+    }
   }, [store]);
 
   return {

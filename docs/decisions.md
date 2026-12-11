@@ -484,6 +484,37 @@ ADR-011 added polyline cut lines to `@kristofsbe/parcel-geom` and fixtures 0.2.0
 - Every single cut and split-plan line can be placed with single clicks or typed, bent and edited completely by keyboard.
 - Finishing a straight two-point cut on the map now requires clicking the last point again, pressing `Enter`, or pressing `Finish line`, matching polygon closing and enabling arbitrary bends.
 
+## ADR-013: REST storage adapter for parcel-service contract v0.4.0
+
+Date: 2026-12-11. Status: accepted. Completes ADR-010 C.
+
+### Context
+
+`apps/demo/src/store/restStore.ts` was a stub waiting for `parcel-service` `contract-v0.4.0` (polyline `CutLine`s and atomic split plans). The editor value (`ParcelEditorValue`) carries resulting pieces rather than the cut polylines that produced them, and `contract-v0.4.0` has no dataset list, rename or delete endpoint.
+
+### Decision
+
+- **Pinned contract:** `parcel-service` release `contract-v0.4.0` (`https://github.com/kristofsbe/parcel-service/releases/tag/contract-v0.4.0`, `openapi.yaml` sha256 `8c51beda9c1a6955e7f8966132c9f5adbbf305dfd049bc71fb08c393d21c2ab4`).
+- **Split-operation reporting (`packages/parcel-editor`):**
+  - The `'split'` variant of `Effect` carries `readonly lines: readonly CutLine[]` for all four split paths (`cut`, `finishCutLine`, `applySplitPlan`, `divideByArea`), keeping `packages/parcel-editor/src/state/` pure.
+  - `<ParcelEditor>` exposes an optional `onSplit?: (event: ParcelSplitEvent) => void` prop (`{ via, parentId, pieceIds, lines }`), exported from `@kristofsbe/parcel-editor`.
+- **Store port and workspace (`apps/demo`):**
+  - `SaveInput` adds optional `operations?: readonly SplitOperation[]` (`{ kind: 'split', parentId, pieceIds, lines }`); `browserStore` ignores it.
+  - `SetWorkspace` records `onSplit` events and filters them on save by backwards reachability from the current feature ids (since editor piece ids never rewind on undo), so undone splits are excluded and redone or chained splits replay cleanly. When `store.save` returns server-assigned ids, `SetWorkspace` adopts the returned value; when content matches (`browserStore`), it keeps the existing value reference so the editor does not reload.
+  - `useParcelStore` keeps `browserStore` as the default (zero extra code loaded in the Cloudflare demo). When `import.meta.env.VITE_PARCEL_SERVICE_URL` is non-empty, sets use `createRestStore({ baseUrl, storage })` while `DraftStore` stays in browser localStorage.
+- **REST adapter (`apps/demo/src/store/restStore.ts`):**
+  - `createRestStore(options)` returns `RestParcelStore` (`ParcelStore` plus `getRules()` for `GET /rules`).
+  - Local dataset index: created dataset ids live under `parcel-editor-demo/v1/rest-datasets` in Web Storage when `storage` is provided, or in memory otherwise. `list()` fetches summaries and skips/prunes 404s; `remove(id)` removes the id from the local index and cache; `reset()` clears both.
+  - Conversion: WGS84 GeoJSON (default `crs`), `declaredAreaM2 = declaredAreaMm2 == null ? null : declaredAreaMm2 / 1_000_000` (and `Math.round(m2 * 1_000_000)` on read), `description: description || null` (and `description ?? ''` on read).
+  - Concurrency and split replay: every parcel caches its strong `ETag` (`"<version>"`) and canonical `ValidPolygon` snapshot. `save()` checks `baseRevision`, replays each split operation atomically via `POST /datasets/{id}/parcels/{parentId}/split` with `If-Match` and WGS84 `LineString` polylines (`fromGrid`), refreshes `updatedNeighbours` ETags, matches server-assigned piece UUIDs to local piece ids by canonical grid polygon (falling back to descendant coverage for chained splits), and diffs remaining changes as `DELETE` -> non-overlapping-first `PUT` (both with `If-Match`) -> `POST`. If a non-atomic follow-up fails partway through, the cache is refreshed from the server and the returned error notes which earlier changes were already applied.
+  - Error mapping: RFC 9457 `application/problem+json` maps `412`/`409`/`428` -> `conflict` (including `currentVersion` and reason tag), `422` (`invalid-geometry`, `overlap`, `invalid-split`, accepting unknown future codes) and `400` -> `invalid-value`, `404` -> `not-found`, and network/5xx errors -> `unavailable`.
+
+### Consequences
+
+- The live Cloudflare demo stays browser-only and offline-capable with zero behaviour change.
+- Dataset renaming is local-only until `parcel-service` adds a dataset update endpoint; reloading a dataset restores the server's dataset name.
+- Non-split multi-parcel edits remain separate HTTP calls; partial failures refresh the cached snapshot and instruct the caller to reload.
+
 ## Rejected agent changes
 
 Agent changes that a gate or review rejected, with the check that caught them.

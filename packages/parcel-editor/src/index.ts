@@ -3,6 +3,7 @@ export {
   type MapArea,
   type ParcelEditorHandle,
   type ParcelEditorProps,
+  type ParcelSplitEvent,
   type Tool,
 } from './ParcelEditor.tsx';
 export { type Basemap, type RasterBasemap } from './map/basemap.ts';

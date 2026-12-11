@@ -3,7 +3,7 @@
  * decide where the parcels live:
  *
  * - `browserStore.ts`: localStorage, used by the live demo (no backend).
- * - `restStore.ts`: parcel-service's REST API (contract v0.3.1), not built yet.
+ * - `restStore.ts`: parcel-service's REST API (contract v0.4.0).
  *
  * A parcel set is saved as a whole: the value holds every parcel, split pieces
  * included (each piece keeps `parentId`), so a split plan is stored in one
@@ -12,6 +12,7 @@
  * returns a result object; adapters never throw for bad or missing data.
  */
 import type { ParcelEditorValueInput } from '@kristofsbe/parcel-editor';
+import type { CutLine } from '@kristofsbe/parcel-geom';
 
 export interface ParcelSet {
   readonly id: string;
@@ -61,12 +62,21 @@ export type StoreResult<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly error: StoreError };
 
+export interface SplitOperation {
+  readonly kind: 'split';
+  readonly parentId: string;
+  readonly pieceIds: readonly string[];
+  readonly lines: readonly CutLine[];
+}
+
 export interface SaveInput {
   readonly id: string;
   readonly name: string;
   readonly value: ParcelEditorValueInput;
   /** The revision the page loaded; a different stored revision is a conflict. */
   readonly baseRevision: number;
+  /** Atomic split operations performed in the editor since the last save or load. */
+  readonly operations?: readonly SplitOperation[];
 }
 
 export interface ParcelStore {

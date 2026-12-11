@@ -344,7 +344,7 @@ function step(state: EditorState, command: Command): ReduceResult {
       if (bad) return refused(state, bad);
       const r = cutInSet(state.document.parcels, t.parcel.id, command.line, OPTIONS);
       if (!r.ok) return refused(state, refusal(r.reason, r.detail));
-      return applySplit(state, t, r.pieces, r.neighbours, r.changed, 'cut', {});
+      return applySplit(state, t, r.pieces, r.neighbours, r.changed, 'cut', [command.line], {});
     }
     case 'placeCutPoint':
       return placeCutPoint(state, command, command.point, command.snapMm ?? 0);
@@ -416,7 +416,9 @@ function step(state: EditorState, command: Command): ReduceResult {
       if (!t.ok) return refused(state, t);
       const r = splitPlanInSet(state.document.parcels, d.targetId, d.lines, OPTIONS);
       if (!r.ok) return refused(state, planRefusal(r));
-      return applySplit(state, t, r.pieces, r.neighbours, r.changed, 'plan', { draft: NO_DRAFT });
+      return applySplit(state, t, r.pieces, r.neighbours, r.changed, 'plan', d.lines, {
+        draft: NO_DRAFT,
+      });
     }
     case 'previewDivide': {
       const t = findTarget(state, command);
@@ -444,7 +446,7 @@ function step(state: EditorState, command: Command): ReduceResult {
       if (!t.ok) return refused(state, t);
       const r = computeDivide(state, t.parcel, command.target, command.angleDeg);
       if (!r.ok) return refused(state, r);
-      return applySplit(state, t, r.pieces, r.neighbours, r.changed, 'divide', {});
+      return applySplit(state, t, r.pieces, r.neighbours, r.changed, 'divide', r.lines, {});
     }
     case 'select': {
       const id = command.parcelId;
@@ -904,7 +906,9 @@ function finishCutLine(state: EditorState): ReduceResult {
     if (bad) return refused(state, bad);
     const r = cutInSet(state.document.parcels, d.targetId, d.points, OPTIONS);
     if (!r.ok) return refused(state, refusal(r.reason, r.detail));
-    return applySplit(state, t, r.pieces, r.neighbours, r.changed, 'cut', { draft: NO_DRAFT });
+    return applySplit(state, t, r.pieces, r.neighbours, r.changed, 'cut', [d.points], {
+      draft: NO_DRAFT,
+    });
   }
   if (d.kind === 'split-plan') {
     const bad = checkLine(d.pendingLine);
@@ -1141,6 +1145,7 @@ function applySplit(
   neighbours: readonly SetParcel[],
   changedNeighbours: readonly string[],
   via: SplitSource,
+  lines: readonly CutLine[],
   patch: Partial<Pick<EditorState, 'draft'>>,
 ): ReduceResult {
   const parent = t.parcel;
@@ -1171,6 +1176,7 @@ function applySplit(
       parentName: parent.name,
       pieceIds: ids,
       changed: [...s.changed].filter((id) => !ids.includes(id)).sort(),
+      lines,
     },
     { ...patch, idSeq, selection: state.selection === parent.id ? null : state.selection },
   );
