@@ -1,4 +1,4 @@
-// StrykerJS mutation testing for parcel-geom. Nightly only (see docs/decisions.md, ADR-005).
+// StrykerJS mutation testing for parcel-geom. Nightly only (see docs/decisions.md, ADR-007).
 // Run from this package: `vp run mutation` at the repo root, or `stryker run` here.
 
 const concurrency = Number.parseInt(process.env.STRYKER_CONCURRENCY ?? '', 10);
@@ -15,8 +15,27 @@ export default {
   vitest: { configFile: 'vite.config.ts', related: true },
   // The TypeScript checker needs the TS JS API, which TypeScript 7 does not ship.
   checkers: [],
-  mutate: ['src/**/*.ts', '!src/index.ts'],
+  // The modules behind the editor's invariants: predicates, validity, area,
+  // overlaps, cuts, split plans, the topology rule and snapping. divide.ts,
+  // geojson.ts, crs.ts and grid.ts are left out to keep a run inside the
+  // nightly budget (all modules: 29 minutes on an M4 with 4 workers; these: 20).
+  mutate: [
+    'src/predicates.ts',
+    'src/area.ts',
+    'src/validate.ts',
+    'src/overlaps.ts',
+    'src/arrangement.ts',
+    'src/cut.ts',
+    'src/splitPlan.ts',
+    'src/topology.ts',
+    'src/snap.ts',
+  ],
   coverageAnalysis: 'perTest',
+  // Many test files build fixtures at module load, so most mutants are also
+  // covered "statically". Without this, each of them reruns every test file
+  // (hours). With it, those mutants run only the tests that cover them, and
+  // mutants reached only at module load are reported as ignored.
+  ignoreStatic: true,
   // Nightly runs are full runs, so results do not depend on an earlier report.
   incremental: false,
   // ubuntu-latest has 4 vCPUs.

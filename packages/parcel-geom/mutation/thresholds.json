@@ -1,0 +1,246 @@
+{
+  "$comment": "Mutation gate for parcel-geom, checked nightly by scripts/check-critical-mutants.ts. Each critical mutant must be killed and must still exist; the overall score must stay at or above the floor. See docs/decisions.md, ADR-007.",
+  "floor": 78,
+  "critical": [
+    {
+      "why": "orientation sign: zero is collinear, not left",
+      "file": "src/predicates.ts",
+      "function": "signOf",
+      "mutator": "EqualityOperator",
+      "original": "v > 0",
+      "replacement": "v >= 0"
+    },
+    {
+      "why": "orientation: the fast-path cross product",
+      "file": "src/predicates.ts",
+      "function": "orient",
+      "mutator": "ArithmeticOperator",
+      "original": "abx * acy - aby * acx",
+      "replacement": "abx * acy + aby * acx"
+    },
+    {
+      "why": "orientation: the exact BigInt cross product",
+      "file": "src/predicates.ts",
+      "function": "cross",
+      "mutator": "ArithmeticOperator",
+      "original": "(BigInt(a[0]) - ox) * (BigInt(b[1]) - oy) - (BigInt(a[1]) - oy) * (BigInt(b[0]) - ox)",
+      "replacement": "(BigInt(a[0]) - ox) * (BigInt(b[1]) - oy) + (BigInt(a[1]) - oy) * (BigInt(b[0]) - ox)"
+    },
+    {
+      "why": "on-segment test includes the end points",
+      "file": "src/predicates.ts",
+      "function": "onSegment",
+      "mutator": "EqualityOperator",
+      "original": "Math.min(a[0], b[0]) <= c[0]",
+      "replacement": "Math.min(a[0], b[0]) < c[0]"
+    },
+    {
+      "why": "segment intersection: proper crossings",
+      "file": "src/predicates.ts",
+      "function": "segmentsIntersect",
+      "mutator": "ConditionalExpression",
+      "original": "o1 * o2 < 0 && o3 * o4 < 0",
+      "replacement": "false"
+    },
+    {
+      "why": "segment intersection: an end point touching the other segment",
+      "file": "src/predicates.ts",
+      "function": "segmentsIntersect",
+      "mutator": "ConditionalExpression",
+      "original": "o1 === 0 && onSegment(a, b, c)",
+      "replacement": "false"
+    },
+    {
+      "why": "a proper crossing excludes touching (< 0, not <= 0)",
+      "file": "src/predicates.ts",
+      "function": "properlyCross",
+      "mutator": "EqualityOperator",
+      "original": "o1 * o2 < 0",
+      "replacement": "o1 * o2 <= 0"
+    },
+    {
+      "why": "snap rounding rule floor(v + 1/2)",
+      "file": "src/predicates.ts",
+      "function": "snapToGrid",
+      "mutator": "ArithmeticOperator",
+      "original": "2n * p.x + p.d",
+      "replacement": "2n * p.x - p.d"
+    },
+    {
+      "why": "floor division rounds toward minus infinity",
+      "file": "src/predicates.ts",
+      "function": "floorDiv",
+      "mutator": "ArithmeticOperator",
+      "original": "q - 1n",
+      "replacement": "q + 1n"
+    },
+    {
+      "why": "point location: half-open crossing rule",
+      "file": "src/predicates.ts",
+      "function": "locate",
+      "mutator": "EqualityOperator",
+      "original": "ay <= p.y",
+      "replacement": "ay < p.y"
+    },
+    {
+      "why": "area: the shoelace sum",
+      "file": "src/area.ts",
+      "function": "ringArea2",
+      "mutator": "AssignmentOperator",
+      "original": "sum += (BigInt(a[0]) - ox) * (BigInt(b[1]) - oy) - (BigInt(a[1]) - oy) * (BigInt(b[0]) - ox)",
+      "replacement": "sum -= (BigInt(a[0]) - ox) * (BigInt(b[1]) - oy) - (BigInt(a[1]) - oy) * (BigInt(b[0]) - ox)"
+    },
+    {
+      "why": "area: halving the doubled area",
+      "file": "src/area.ts",
+      "function": "areaMm2",
+      "mutator": "ArithmeticOperator",
+      "original": "Number(area2(polygon)) / 2",
+      "replacement": "Number(area2(polygon)) * 2"
+    },
+    {
+      "why": "validate: at least 3 distinct vertices",
+      "file": "src/validate.ts",
+      "function": "validate",
+      "mutator": "EqualityOperator",
+      "original": "distinctCount < 3",
+      "replacement": "distinctCount <= 3"
+    },
+    {
+      "why": "self-intersection: non-adjacent edges that meet",
+      "file": "src/validate.ts",
+      "function": "findSelfIntersection",
+      "mutator": "ConditionalExpression",
+      "original": "segmentsIntersect(a, b, c, d)",
+      "replacement": "false"
+    },
+    {
+      "why": "self-intersection: bounding boxes that only touch in x",
+      "file": "src/validate.ts",
+      "function": "findSelfIntersection",
+      "mutator": "EqualityOperator",
+      "original": "Math.min(c[0], d[0]) > maxX",
+      "replacement": "Math.min(c[0], d[0]) >= maxX"
+    },
+    {
+      "why": "self-intersection: bounding boxes that only touch in y",
+      "file": "src/validate.ts",
+      "function": "findSelfIntersection",
+      "mutator": "EqualityOperator",
+      "original": "Math.max(c[1], d[1]) < minY",
+      "replacement": "Math.max(c[1], d[1]) <= minY"
+    },
+    {
+      "why": "canonical form is counter-clockwise",
+      "file": "src/validate.ts",
+      "function": "canonicalise",
+      "mutator": "ConditionalExpression",
+      "original": "ringArea2(pts) < 0n",
+      "replacement": "false"
+    },
+    {
+      "why": "overlap: a sub-edge inside the other polygon",
+      "file": "src/overlaps.ts",
+      "function": "ringsOverlap",
+      "mutator": "ConditionalExpression",
+      "original": "loc === 'inside'",
+      "replacement": "false"
+    },
+    {
+      "why": "overlap: a shared edge traversed in the same direction",
+      "file": "src/overlaps.ts",
+      "function": "ringsOverlap",
+      "mutator": "ConditionalExpression",
+      "original": "loc === 'boundary' && sharedEdgeSameDirection(e, b)",
+      "replacement": "false"
+    },
+    {
+      "why": "overlap: edges that cross properly",
+      "file": "src/overlaps.ts",
+      "function": "anyProperCrossing",
+      "mutator": "ConditionalExpression",
+      "original": "properlyCross(p, q, at(b, j), at(b, j + 1))",
+      "replacement": "false"
+    },
+    {
+      "why": "one cut gives exactly two pieces",
+      "file": "src/arrangement.ts",
+      "function": "chordOf",
+      "mutator": "ConditionalExpression",
+      "original": "chords.length > 1",
+      "replacement": "false"
+    },
+    {
+      "why": "a line touching a collinear edge at one point is not a cut along it",
+      "file": "src/arrangement.ts",
+      "function": "chordOf",
+      "mutator": "EqualityOperator",
+      "original": "lo < hi",
+      "replacement": "lo <= hi"
+    },
+    {
+      "why": "minimum area: a piece exactly at the minimum is allowed",
+      "file": "src/arrangement.ts",
+      "function": "arrange",
+      "mutator": "EqualityOperator",
+      "original": "a2 < minArea2",
+      "replacement": "a2 <= minArea2"
+    },
+    {
+      "why": "split plan: each line must be a valid cut on its own",
+      "file": "src/splitPlan.ts",
+      "function": "planChords",
+      "mutator": "ConditionalExpression",
+      "original": "!r.ok",
+      "replacement": "false"
+    },
+    {
+      "why": "topology: conforming step, neighbour vertices into the target edge",
+      "file": "src/topology.ts",
+      "function": "inSet",
+      "mutator": "ConditionalExpression",
+      "original": "pointStrictlyInside(p, q, w)",
+      "replacement": "false"
+    },
+    {
+      "why": "topology: conforming step, target vertices into the neighbour edge",
+      "file": "src/topology.ts",
+      "function": "inSet",
+      "mutator": "ConditionalExpression",
+      "original": "pointStrictlyInside(u, v, w)",
+      "replacement": "false"
+    },
+    {
+      "why": "topology: snapped cut points inserted into neighbours",
+      "file": "src/topology.ts",
+      "function": "inSet",
+      "mutator": "ConditionalExpression",
+      "original": "!strictlyInside(u, v, s.exact)",
+      "replacement": "true"
+    },
+    {
+      "why": "topology: minimum area in a set, a piece exactly at the minimum is allowed",
+      "file": "src/topology.ts",
+      "function": "inSet",
+      "mutator": "EqualityOperator",
+      "original": "a2 < minArea2",
+      "replacement": "a2 <= minArea2"
+    },
+    {
+      "why": "topology: parcel ids are unique in a set",
+      "file": "src/topology.ts",
+      "function": "checkSet",
+      "mutator": "ConditionalExpression",
+      "original": "ids.has(p.id)",
+      "replacement": "false"
+    },
+    {
+      "why": "snap: the vertex tolerance is inclusive",
+      "file": "src/snap.ts",
+      "function": "snap",
+      "mutator": "EqualityOperator",
+      "original": "d2 <= tol2",
+      "replacement": "d2 < tol2"
+    }
+  ]
+}
