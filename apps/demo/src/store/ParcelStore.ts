@@ -3,7 +3,7 @@
  * decide where the parcels live:
  *
  * - `browserStore.ts`: localStorage, used by the live demo (no backend).
- * - `restStore.ts`: parcel-service's REST API (contract v0.4.0).
+ * - `restStore.ts`: parcel-service's REST API (contract v0.4.1).
  *
  * A parcel set is saved as a whole: the value holds every parcel, split pieces
  * included (each piece keeps `parentId`), so a split plan is stored in one

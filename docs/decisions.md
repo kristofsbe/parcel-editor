@@ -484,17 +484,17 @@ ADR-011 added polyline cut lines to `@kristofsbe/parcel-geom` and fixtures 0.2.0
 - Every single cut and split-plan line can be placed with single clicks or typed, bent and edited completely by keyboard.
 - Finishing a straight two-point cut on the map now requires clicking the last point again, pressing `Enter`, or pressing `Finish line`, matching polygon closing and enabling arbitrary bends.
 
-## ADR-013: REST storage adapter for parcel-service contract v0.4.0
+## ADR-013: REST storage adapter for parcel-service contract v0.4.1
 
 Date: 2026-12-11. Status: accepted. Completes ADR-010 C.
 
 ### Context
 
-`apps/demo/src/store/restStore.ts` was a stub waiting for `parcel-service` `contract-v0.4.0` (polyline `CutLine`s and atomic split plans). The editor value (`ParcelEditorValue`) carries resulting pieces rather than the cut polylines that produced them, and `contract-v0.4.0` has no dataset list, rename or delete endpoint.
+`apps/demo/src/store/restStore.ts` was a stub waiting for `parcel-service` polyline `CutLine` support (`contract-v0.4.0`, superseded by `contract-v0.4.1`, which aligns `checkOrder.cut` with `fixtures 0.2.0`: `cut-point-count`, `cut-reenters-parcel`, fold-backs as `cut-self-intersects`). The editor value (`ParcelEditorValue`) carries resulting pieces rather than the cut polylines that produced them, and `contract-v0.4.1` has no dataset list, rename or delete endpoint.
 
 ### Decision
 
-- **Pinned contract:** `parcel-service` release `contract-v0.4.0` (`https://github.com/kristofsbe/parcel-service/releases/tag/contract-v0.4.0`, `openapi.yaml` sha256 `8c51beda9c1a6955e7f8966132c9f5adbbf305dfd049bc71fb08c393d21c2ab4`).
+- **Pinned contract:** `parcel-service` release `contract-v0.4.1` (`https://github.com/kristofsbe/parcel-service/releases/tag/contract-v0.4.1`, `openapi.yaml` sha256 `314e74975b94cba28dcff42da578f13a8a25791b7080fdb3a72bd3e88c7b48bf`).
 - **Split-operation reporting (`packages/parcel-editor`):**
   - The `'split'` variant of `Effect` carries `readonly lines: readonly CutLine[]` for all four split paths (`cut`, `finishCutLine`, `applySplitPlan`, `divideByArea`), keeping `packages/parcel-editor/src/state/` pure.
   - `<ParcelEditor>` exposes an optional `onSplit?: (event: ParcelSplitEvent) => void` prop (`{ via, parentId, pieceIds, lines }`), exported from `@kristofsbe/parcel-editor`.

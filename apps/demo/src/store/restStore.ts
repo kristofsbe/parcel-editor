@@ -1,5 +1,5 @@
 /**
- * REST adapter of the ParcelStore port against parcel-service contract v0.4.0.
+ * REST adapter of the ParcelStore port against parcel-service contract v0.4.1.
  *
  * Maps a parcel set to a parcel-service dataset, converts WGS84 GeoJSON
  * features between the editor value format and the service API, tracks strong
