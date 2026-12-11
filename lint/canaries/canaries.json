@@ -111,6 +111,22 @@
       "source": "003-random.ts",
       "placeAt": "proof/canary.ts",
       "expect": []
+    },
+    {
+      "source": "003-random.ts",
+      "placeAt": "packages/parcel-geom/src/ignored-canary.ts",
+      "expect": [
+        "003-no-math-random-in-geom"
+      ],
+      "ignoredByGit": true
+    },
+    {
+      "source": "001-framework-import.ts",
+      "placeAt": "packages/parcel-geom/src/ignored-import.ts",
+      "expect": [
+        "001-geom-no-framework-imports"
+      ],
+      "ignoredByGit": true
     }
   ]
 }

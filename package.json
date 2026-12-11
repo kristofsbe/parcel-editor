@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "verify": "vp check && tsc -b && node scripts/check-ts-coverage.ts && vp test --project 'unit:*' && ast-grep scan && ast-grep test && node scripts/lint-canaries.ts && node scripts/tools/gitleaks.ts",
+    "verify": "vp check && tsc -b && node scripts/check-ts-coverage.ts && vp test --project 'unit:*' && node scripts/ast-grep-scan.ts && ast-grep test && node scripts/lint-canaries.ts && node scripts/tools/gitleaks.ts",
     "test:browser": "vp test --project 'browser:*'",
     "proof": "node proof/run.ts",
     "proof:select": "node scripts/select-proof.ts"
