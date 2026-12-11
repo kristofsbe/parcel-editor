@@ -1,7 +1,6 @@
 {
   "name": "@kristofsbe/parcel-editor",
-  "version": "0.0.1",
-  "private": true,
+  "version": "0.2.0",
   "description": "React parcel editor: draw and split land parcels on a MapLibre map with single clicks.",
   "license": "MIT",
   "files": [
