@@ -129,4 +129,68 @@ describe('ParcelEditor: keyboard only', () => {
     // Relative to the package root: reports/ at the repo root (gitignored, part of the proof pack).
     await commands.writeFile('../../reports/parcel-editor-keyboard-transcript.txt', transcript);
   });
+
+  test('keyboard-only bent cut: type points, insert bend, edit coordinate, remove point, finish line', async () => {
+    ui = await renderEditor({ defaultValue: valueOf(field) }, view);
+    const { host, status } = ui;
+    (document.activeElement as HTMLElement | null)?.blur();
+
+    // Select Field and switch tool to Cut line using keyboard only.
+    await tabUntil(isButton('Select Field'));
+    await userEvent.keyboard('{Enter}');
+    await vi.waitFor(() => expect(status()).toBe('Field selected, 4,000 m².'));
+
+    await tabUntil(
+      (el) => el instanceof HTMLInputElement && el.type === 'radio' && el.value === 'select',
+    );
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}');
+    expect((document.activeElement as HTMLInputElement).value).toBe('cut');
+
+    // Type start and end points of the cut line.
+    for (const [east, north] of [
+      ['650050.000', '669995.000'],
+      ['650050.000', '670045.000'],
+    ] as const) {
+      await tabUntil(
+        (el) => el instanceof HTMLInputElement && el.labels?.[0]?.textContent === 'East (m)',
+      );
+      await retype(east);
+      await tabUntil(
+        (el) => el instanceof HTMLInputElement && el.labels?.[0]?.textContent === 'North (m)',
+      );
+      await retype(north);
+      await userEvent.keyboard('{Enter}');
+      await vi.waitFor(() => expect(status()).toMatch(/^Cut point \d placed\./));
+    }
+
+    // Insert a midpoint bend after cut point 1; focus moves to point 2's east field.
+    await tabUntil(isButton('Add after cut point 1'));
+    await userEvent.keyboard('{Enter}');
+    await vi.waitFor(() => expect(status()).toMatch(/^Cut point 2 added\. Preview: 2 pieces/));
+    expect(document.activeElement?.id).toMatch(/-cut-pt-1-east$/);
+
+    // Edit the bend point's east coordinate to 650065.000 (bends east).
+    await retype('650065.000');
+    await userEvent.keyboard('{Enter}');
+    await vi.waitFor(() => expect(status()).toMatch(/^Cut point 2 moved\. Preview: 2 pieces/));
+    expect((document.activeElement as HTMLInputElement).value).toBe('650065.000');
+
+    // Insert an extra point after point 2 and then remove it via the table button.
+    await tabUntil(isButton('Add after cut point 2'));
+    await userEvent.keyboard('{Enter}');
+    await vi.waitFor(() => expect(status()).toMatch(/^Cut point 3 added\./));
+    await tabUntil(isButton('Remove cut point 3'));
+    await userEvent.keyboard('{Enter}');
+    await vi.waitFor(() => expect(status()).toMatch(/^Cut point removed\. 3 points left\./));
+
+    // Finish line with keyboard.
+    await tabUntil(isButton('Finish line'));
+    await userEvent.keyboard('{Enter}');
+    await vi.waitFor(() => expect(status()).toMatch(/^Field split into 2 pieces: Field\.1,/));
+    expect((document.activeElement as HTMLInputElement).value).toBe('Field.1');
+    const inputs = [...host.querySelectorAll<HTMLInputElement>('input[id*="-name-"]')].map(
+      (i) => i.value,
+    );
+    expect(inputs).toEqual(['Field.1', 'Field.2']);
+  });
 });

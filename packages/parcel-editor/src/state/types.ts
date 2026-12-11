@@ -3,6 +3,7 @@
  * render from. Plain immutable data; no React, DOM or map imports.
  */
 import type {
+  CutLine,
   CutReason,
   DivideReason,
   DivideTarget,
@@ -39,12 +40,24 @@ export type Draft =
   | { readonly kind: 'none' }
   /** Corners placed so far, in click order. */
   | { readonly kind: 'drawing'; readonly points: readonly GridPoint[] }
+  /** A single cut line being built for `targetId`. */
+  | {
+      readonly kind: 'cutting';
+      readonly targetId: string;
+      readonly points: readonly GridPoint[];
+      /** Pieces the line would give now, or null while fewer than 2 points are placed. */
+      readonly preview: PlanPreview | null;
+    }
   | {
       readonly kind: 'split-plan';
       readonly targetId: string;
-      readonly lines: readonly GridLine[];
+      readonly lines: readonly CutLine[];
       /** Pieces the plan would give now, or why it cannot be applied yet. */
       readonly preview: PlanPreview;
+      /** Points of the cut line currently being built for the plan. */
+      readonly pendingLine: readonly GridPoint[];
+      /** Live preview of `[...lines, pendingLine]`, or null while fewer than 2 points are placed. */
+      readonly pendingPreview: PlanPreview | null;
     }
   | {
       readonly kind: 'divide-preview';
@@ -97,10 +110,34 @@ export type Command =
   | (ParcelRef & { readonly type: 'setDescription'; readonly description: string })
   | (ParcelRef & { readonly type: 'setDeclaredArea'; readonly areaMm2: number | null })
   | (ParcelRef & { readonly type: 'deleteParcel' })
-  | (ParcelRef & { readonly type: 'cut'; readonly line: GridLine })
+  | (ParcelRef & { readonly type: 'cut'; readonly line: CutLine })
+  | (ParcelRef & {
+      readonly type: 'placeCutPoint';
+      readonly point: GridPoint;
+      readonly snapMm?: number;
+    })
+  | { readonly type: 'setCutPointCoordinate'; readonly index: number; readonly point: GridPoint }
+  | { readonly type: 'insertCutPoint'; readonly index: number; readonly point?: GridPoint }
+  | { readonly type: 'removeCutPoint'; readonly index: number }
+  | { readonly type: 'removeLastCutPoint' }
+  | { readonly type: 'finishCutLine' }
+  | { readonly type: 'cancelCutLine' }
   | (ParcelRef & { readonly type: 'startSplitPlan' })
-  | { readonly type: 'addPlanLine'; readonly line: GridLine }
+  | { readonly type: 'addPlanLine'; readonly line: CutLine }
   | { readonly type: 'removePlanLine'; readonly index: number }
+  | {
+      readonly type: 'setPlanLinePoint';
+      readonly lineIndex: number;
+      readonly index: number;
+      readonly point: GridPoint;
+    }
+  | {
+      readonly type: 'insertPlanLinePoint';
+      readonly lineIndex: number;
+      readonly index: number;
+      readonly point?: GridPoint;
+    }
+  | { readonly type: 'removePlanLinePoint'; readonly lineIndex: number; readonly index: number }
   | { readonly type: 'applySplitPlan' }
   | (ParcelRef & {
       readonly type: 'previewDivide';
@@ -124,6 +161,7 @@ export const EDITOR_REASONS = [
   'no-selection',
   'no-draft',
   'not-drawing',
+  'not-cutting',
   'no-split-plan',
   'draft-open',
   'nothing-to-undo',
@@ -134,6 +172,7 @@ export const EDITOR_REASONS = [
   'invalid-corner-index',
   'invalid-edge-index',
   'invalid-line-index',
+  'invalid-point-index',
   'invalid-name',
   'invalid-declared-area',
   'value-invalid',
@@ -194,6 +233,30 @@ export type Effect =
     }
   | { readonly kind: 'plan-started'; readonly parcelId: string }
   | { readonly kind: 'plan-changed'; readonly lines: number }
+  | {
+      readonly kind: 'cut-point-placed';
+      readonly count: number;
+      readonly point: GridPoint;
+      readonly snapped: 'vertex' | 'edge' | 'none';
+      readonly preview: PlanPreview | null;
+    }
+  | { readonly kind: 'cut-point-moved'; readonly index: number; readonly preview: PlanPreview | null }
+  | {
+      readonly kind: 'cut-point-inserted';
+      readonly index: number;
+      readonly preview: PlanPreview | null;
+    }
+  | {
+      readonly kind: 'cut-point-removed';
+      readonly count: number;
+      readonly preview: PlanPreview | null;
+    }
+  | {
+      readonly kind: 'last-cut-point-removed';
+      readonly count: number;
+      readonly preview: PlanPreview | null;
+    }
+  | { readonly kind: 'cut-line-cancelled'; readonly inPlan: boolean }
   | { readonly kind: 'divide-previewed'; readonly parcelId: string }
   | { readonly kind: 'selected'; readonly parcelId: string | null }
   | { readonly kind: 'undone' | 'redone' }

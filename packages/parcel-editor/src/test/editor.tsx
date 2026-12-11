@@ -122,6 +122,6 @@ export async function retype(text: string): Promise<void> {
   const el = document.activeElement;
   const length = el instanceof HTMLInputElement ? el.value.length : 0;
   await userEvent.keyboard('{End}');
-  await userEvent.keyboard('{Backspace}'.repeat(length));
+  if (length > 0) await userEvent.keyboard('{Backspace}'.repeat(length));
   await userEvent.keyboard(text);
 }

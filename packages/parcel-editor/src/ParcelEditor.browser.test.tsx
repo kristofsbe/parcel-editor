@@ -38,7 +38,7 @@ const parcelNames = (host: HTMLElement): string[] =>
   [...host.querySelectorAll<HTMLInputElement>('input[id*="-name-"]')].map((i) => i.value);
 
 describe('ParcelEditor: click only', () => {
-  test('draw with clicks, cut with two clicks, undo and redo; no drag events', async () => {
+  test('draw with clicks, bent cut with clicks and live preview, undo and redo; no drag events', async () => {
     ui = await renderEditor();
     const { canvas, status, host } = ui;
     const drags = watchDrags(document);
@@ -59,8 +59,19 @@ describe('ParcelEditor: click only', () => {
 
     await userEvent.click(page.getByRole('radio', { name: 'Cut line' }));
     await userEvent.click(canvas, { position: { x: 300, y: 40 } });
-    expect(status()).toBe('Start of the cut line placed. Click the end point.');
-    await userEvent.click(canvas, { position: { x: 300, y: 360 } });
+    await vi.waitFor(() => expect(status()).toBe('Cut point 1 placed.'));
+    // Interior bend point: live preview reports endpoint inside.
+    await userEvent.click(canvas, { position: { x: 340, y: 200 } });
+    await vi.waitFor(() =>
+      expect(status()).toMatch(/^Cut point 2 placed\. Cannot finish yet:/),
+    );
+    expect((await ui.source('preview')).features).toHaveLength(0);
+    // Exit point outside: live preview shows 2 pieces before finishing!
+    await userEvent.click(canvas, { position: { x: 280, y: 360 } });
+    await vi.waitFor(() => expect(status()).toMatch(/^Cut point 3 placed\. Preview: 2 pieces \(/));
+    await vi.waitFor(async () => expect((await ui?.source('preview'))?.features).toHaveLength(2));
+    // Click on the last point again finishes the bent cut.
+    await userEvent.click(canvas, { position: { x: 280, y: 360 } });
     await vi.waitFor(() => expect(status()).toMatch(/^Parcel 1 split into 2 pieces: Parcel 1\.1/));
     expect(parcelNames(host)).toEqual(['Parcel 1.1', 'Parcel 1.2']);
     await vi.waitFor(async () => expect((await ui?.source('parcels'))?.features).toHaveLength(2));
@@ -72,6 +83,35 @@ describe('ParcelEditor: click only', () => {
     await vi.waitFor(() => expect(status()).toBe('Redone.'));
     expect(parcelNames(host)).toEqual(['Parcel 1.1', 'Parcel 1.2']);
     expect(drags()).toBe(0);
+  });
+
+  test('bent cut can be finished with Enter or the Finish line button', async () => {
+    ui = await renderEditor({ defaultValue: fieldValue }, fieldView);
+    const { canvas, pixel, status, host } = ui;
+    await userEvent.click(page.getByRole('button', { name: 'Select Field' }));
+    await userEvent.click(page.getByRole('radio', { name: 'Cut line' }));
+    await userEvent.click(canvas, { position: pixel(m(50, -5)) });
+    await userEvent.click(canvas, { position: pixel(m(60, 20)) });
+    await userEvent.click(canvas, { position: pixel(m(50, 45)) });
+    await vi.waitFor(() => expect(status()).toMatch(/^Cut point 3 placed\. Preview: 2 pieces/));
+    // Focus map canvas and press Enter to finish.
+    canvas.focus();
+    await userEvent.keyboard('{Enter}');
+    await vi.waitFor(() => expect(status()).toMatch(/^Field split into 2 pieces:/));
+    expect(parcelNames(host)).toEqual(['Field.1', 'Field.2']);
+
+    // Undo and finish via the Finish line button instead.
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+    await vi.waitFor(() => expect(status()).toBe('Undone.'));
+    await userEvent.click(page.getByRole('button', { name: 'Select Field' }));
+    await userEvent.click(page.getByRole('radio', { name: 'Cut line' }));
+    await userEvent.click(canvas, { position: pixel(m(50, -5)) });
+    await userEvent.click(canvas, { position: pixel(m(40, 20)) });
+    await userEvent.click(canvas, { position: pixel(m(50, 45)) });
+    await vi.waitFor(() => expect(status()).toMatch(/^Cut point 3 placed\. Preview: 2 pieces/));
+    await userEvent.click(page.getByRole('button', { name: 'Finish line' }));
+    await vi.waitFor(() => expect(status()).toMatch(/^Field split into 2 pieces:/));
+    expect(parcelNames(host)).toEqual(['Field.1', 'Field.2']);
   });
 
   test('a map click selects a parcel; a click outside clears the selection', async () => {
@@ -102,39 +142,80 @@ describe('ParcelEditor: click only', () => {
     // x + y = 130 m runs through both arms and across the missing corner.
     await userEvent.click(ui.canvas, { position: ui.pixel(m(20, 110)) });
     await userEvent.click(ui.canvas, { position: ui.pixel(m(110, 20)) });
+    await userEvent.click(ui.canvas, { position: ui.pixel(m(110, 20)) });
     await vi.waitFor(() =>
       expect(ui?.alert()).toBe(
-        'Cut refused: the line crosses the parcel boundary more than twice and would make more than two pieces.',
+        'Cut line refused: the line crosses the parcel boundary more than twice and would make more than two pieces.',
       ),
     );
     expect(ui.host.querySelector('[role="alert"]')?.textContent).toContain('more than twice');
     expect(parcelNames(ui.host)).toEqual(['L field']);
   });
+
+  test('self-intersecting and re-entering cut lines are refused inline and announced', async () => {
+    ui = await renderEditor({ defaultValue: fieldValue }, fieldView);
+    await userEvent.click(page.getByRole('button', { name: 'Select Field' }));
+    await userEvent.click(page.getByRole('radio', { name: 'Cut line' }));
+    const { canvas, pixel } = ui;
+
+    // Self-intersecting bowtie polyline.
+    for (const pt of [m(20, -10), m(80, 30), m(20, 30), m(80, -10)]) {
+      await userEvent.click(canvas, { position: pixel(pt) });
+    }
+    await userEvent.click(page.getByRole('button', { name: 'Finish line' }));
+    const selfText = 'Cut line refused: the cut line crosses or touches itself.';
+    await vi.waitFor(() => expect(ui?.alert()).toBe(selfText));
+    expect(page.getByRole('region', { name: 'Cut line for Field' }).element().textContent).toContain(
+      selfText,
+    );
+
+    // Clear and try a re-entering polyline (goes through, exits, re-enters).
+    await userEvent.click(page.getByRole('button', { name: 'Cancel cut' }));
+    for (const pt of [m(20, -10), m(20, 50), m(60, 50), m(60, -10)]) {
+      await userEvent.click(canvas, { position: pixel(pt) });
+    }
+    await userEvent.click(page.getByRole('button', { name: 'Finish line' }));
+    const reenterText =
+      'Cut line refused: the cut line leaves the parcel and comes back, or touches the edge from inside, and would make more than two pieces.';
+    await vi.waitFor(() => expect(ui?.alert()).toBe(reenterText));
+    expect(page.getByRole('region', { name: 'Cut line for Field' }).element().textContent).toContain(
+      reenterText,
+    );
+    expect(parcelNames(ui.host)).toEqual(['Field']);
+  });
 });
 
+async function typePlanPolyline(pts: readonly (readonly [number, number])[]): Promise<void> {
+  for (const [x, y] of pts) {
+    await userEvent.fill(page.getByLabelText('East (m)', { exact: true }), (x / 1000).toFixed(3));
+    await userEvent.fill(page.getByLabelText('North (m)', { exact: true }), (y / 1000).toFixed(3));
+    await userEvent.click(page.getByRole('button', { name: 'Add point', exact: true }));
+  }
+  await userEvent.click(page.getByRole('button', { name: 'Finish line', exact: true }));
+}
+
 describe('ParcelEditor: split plan and divide', () => {
-  test('three crossing lines typed in the plan: preview with areas, apply as one step', async () => {
+  test('three crossing polylines typed in the plan: preview with areas, apply as one step', async () => {
     ui = await renderEditor({ defaultValue: fieldValue }, fieldView);
     await userEvent.click(page.getByRole('button', { name: 'Select Field' }));
     await userEvent.click(page.getByRole('button', { name: 'Start split plan' }));
     await vi.waitFor(() => expect(ui?.status()).toBe('Split plan for Field. Add cut lines.'));
     expect(document.activeElement?.textContent).toBe('Split plan for Field');
 
-    const lines: [number, number, number, number][] = [
-      [-1, -1, 101, 41],
-      [-1, 41, 101, -1],
-      [30, -1, 30, 41],
+    const lines = [
+      [m(-1, -1), m(50, 18), m(101, 41)],
+      [m(-1, 41), m(101, -1)],
+      [m(30, -1), m(30, 41)],
     ];
-    for (const [ax, ay, bx, by] of lines) {
-      const a = m(ax, ay);
-      const b = m(bx, by);
-      const values = [a[0], a[1], b[0], b[1]].map((mm) => (mm / 1000).toFixed(3));
-      const labels = ['Start east (m)', 'Start north (m)', 'End east (m)', 'End north (m)'];
-      for (const [k, label] of labels.entries()) {
-        await userEvent.fill(page.getByLabelText(label, { exact: true }), values[k] ?? '');
-      }
-      await userEvent.click(page.getByRole('button', { name: 'Add line' }));
+    for (const pts of lines) {
+      await typePlanPolyline(pts);
     }
+    await vi.waitFor(() => expect(ui?.status()).toMatch(/^Split plan: 3 lines, 7 pieces: /));
+    // Committed plan line points are editable in place.
+    await userEvent.click(page.getByText('Edit points').first());
+    const bendNorth = page.getByLabelText('North of line 1 point 2 in metres');
+    await userEvent.fill(bendNorth, '670022.000');
+    await userEvent.keyboard('{Enter}');
     await vi.waitFor(() => expect(ui?.status()).toMatch(/^Split plan: 3 lines, 7 pieces: /));
     const preview = ui.host.textContent ?? '';
     expect(preview).toContain('Piece 7:');
@@ -188,16 +269,9 @@ describe('ParcelEditor: split plan and divide', () => {
     ui = await renderEditor({ defaultValue: valueOf(l) }, lView);
     await userEvent.click(page.getByRole('button', { name: 'Select L field' }));
     await userEvent.click(page.getByRole('button', { name: 'Start split plan' }));
-    const a = m(20, 110);
-    const b = m(110, 20);
-    const values = [a[0], a[1], b[0], b[1]].map((mm) => (mm / 1000).toFixed(3));
-    const labels = ['Start east (m)', 'Start north (m)', 'End east (m)', 'End north (m)'];
-    for (const [k, label] of labels.entries()) {
-      await userEvent.fill(page.getByLabelText(label, { exact: true }), values[k] ?? '');
-    }
-    await userEvent.click(page.getByRole('button', { name: 'Add line' }));
+    await typePlanPolyline([m(20, 110), m(110, 20)]);
     const text =
-      'Line not added (line 1): the line crosses the parcel boundary more than twice and would make more than two pieces.';
+      'Cut line refused (line 1): the line crosses the parcel boundary more than twice and would make more than two pieces.';
     await vi.waitFor(() => expect(ui?.alert()).toBe(text));
     const section = page.getByRole('region', { name: 'Split plan for L field' }).element();
     expect(section.textContent).toContain(text);

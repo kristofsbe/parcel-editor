@@ -84,15 +84,15 @@ function committedPoints(draw: TerraDraw, mode: string): LngLat[] {
 
 /**
  * Starts Terra Draw on a loaded map with click-to-place modes:
- * polygon corners and the two end points of a cut line are placed with
- * single clicks. Returns a stop function that removes it again.
+ * polygon corners and cut-line points are placed with single clicks.
+ * Returns a stop function that removes it again.
  */
 export function startTerraDraw(
   map: MapLibreMap,
   callbacks: () => DrawCallbacks,
 ): { draw: TerraDraw; reset: () => void; stop: () => void } {
   const polygon = new PolygonClickMode({ modeName: 'polygon' });
-  const cut = new CutClickMode({ modeName: 'cut', finishOnNthCoordinate: 2 });
+  const cut = new CutClickMode({ modeName: 'cut' });
   const draw = new TerraDraw({
     adapter: new TerraDrawMapLibreGLAdapter({ map }),
     modes: [polygon, cut],
@@ -165,8 +165,9 @@ export function startTerraDraw(
 
 export type TerraDrawOptions = {
   /**
-   * Drop the polygon in progress after each committed corner. Every click then
-   * reports one corner, and the store alone holds (and draws) the drawing.
+   * Drop the shape in progress after each committed corner or cut point.
+   * Every click then reports one point, and the store alone holds (and draws)
+   * the drawing and cut line.
    */
   resetAfterPlace?: boolean;
 };
@@ -197,7 +198,10 @@ export function useTerraDraw(
         onPlace: (point) => {
           onPlace?.(point);
           // Reset after Terra Draw has finished handling this click.
-          if (point.kind === 'corner' && optionsRef.current.resetAfterPlace === true) {
+          if (
+            (point.kind === 'corner' || point.kind === 'cut-end') &&
+            optionsRef.current.resetAfterPlace === true
+          ) {
             queueMicrotask(() => {
               if (!stopped) started.reset();
             });

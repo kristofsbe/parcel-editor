@@ -63,10 +63,26 @@ const pointFeature = (p: GridPoint, properties: MapFeature['properties']): MapFe
   geometry: { type: 'Point', coordinates: pos(p) },
 });
 
+function cutDraftFeatures(points: readonly GridPoint[]): MapFeature[] {
+  const features: MapFeature[] = points.map((p, i) =>
+    pointFeature(p, {
+      index: i,
+      kind: 'cut',
+      last: points.length >= 2 && i === points.length - 1,
+    }),
+  );
+  if (points.length >= 2) {
+    features.unshift(lineFeature(points, { kind: 'cut' }));
+  }
+  return features;
+}
+
 export function mapData(state: EditorState): MapData {
   const { document, selection, draft } = state;
   const planTarget =
-    draft.kind === 'split-plan' || draft.kind === 'divide-preview' ? draft.targetId : null;
+    draft.kind === 'cutting' || draft.kind === 'split-plan' || draft.kind === 'divide-preview'
+      ? draft.targetId
+      : null;
   const parcels = document.parcels.map((p) =>
     polygonFeature(p.polygon, {
       id: p.id,
@@ -85,10 +101,24 @@ export function mapData(state: EditorState): MapData {
   let preview: MapFeature[] = [];
   let lines: MapFeature[] = [];
   let draftFeatures: MapFeature[] = [];
-  if (draft.kind === 'split-plan') {
-    lines = draft.lines.map((l, i) => lineFeature(l, { index: i }));
-    if (draft.preview.ok) {
+  if (draft.kind === 'cutting') {
+    draftFeatures = cutDraftFeatures(draft.points);
+    if (draft.preview?.ok) {
       preview = draft.preview.pieces.map((p, i) => polygonFeature(p, { index: i, shade: i % 4 }));
+    }
+  } else if (draft.kind === 'split-plan') {
+    lines = draft.lines.map((l, i) => lineFeature(l, { index: i }));
+    if (draft.pendingLine.length > 0) {
+      draftFeatures = cutDraftFeatures(draft.pendingLine);
+    }
+    const activePreview =
+      draft.pendingLine.length >= 2 && draft.pendingPreview?.ok
+        ? draft.pendingPreview
+        : draft.preview.ok
+          ? draft.preview
+          : null;
+    if (activePreview !== null) {
+      preview = activePreview.pieces.map((p, i) => polygonFeature(p, { index: i, shade: i % 4 }));
     }
   } else if (draft.kind === 'divide-preview') {
     lines = draft.lines.map((l, i) => lineFeature(l, { index: i }));

@@ -5,7 +5,7 @@
  */
 import { area2, formatHectares, formatSquareMetres, GRID } from '@kristofsbe/parcel-geom';
 import { declaredAreaCheck } from './declared.ts';
-import type { Command, EditorState, Outcome, Parcel, Reason } from './types.ts';
+import type { Command, EditorState, Outcome, Parcel, PlanPreview, Reason } from './types.ts';
 
 /** From this area upward, areas are shown in hectares (1 ha). */
 export const HECTARE_FROM_MM2 = 10_000_000_000;
@@ -78,6 +78,7 @@ export const REASON_TEXT: Readonly<Record<Reason, string>> = {
   'no-selection': 'no parcel is selected',
   'no-draft': 'nothing is being drawn',
   'not-drawing': 'no parcel is being drawn',
+  'not-cutting': 'no cut line is being drawn',
   'no-split-plan': 'no split plan is open',
   'draft-open': 'finish or cancel the current drawing or plan first',
   'nothing-to-undo': 'there is nothing to undo',
@@ -88,6 +89,7 @@ export const REASON_TEXT: Readonly<Record<Reason, string>> = {
   'invalid-corner-index': 'that corner does not exist',
   'invalid-edge-index': 'that edge does not exist',
   'invalid-line-index': 'that plan line does not exist',
+  'invalid-point-index': 'that cut line point does not exist',
   'invalid-name': 'the name is empty',
   'invalid-declared-area': 'the declared area must be a positive whole number of mm²',
   'value-invalid': 'the value is not a parcel collection',
@@ -109,9 +111,19 @@ const COMMAND_TEXT: Readonly<Record<Command['type'], string>> = {
   setDeclaredArea: 'Declared area not changed',
   deleteParcel: 'Parcel not deleted',
   cut: 'Cut refused',
+  placeCutPoint: 'Point not placed',
+  setCutPointCoordinate: 'Coordinate not changed',
+  insertCutPoint: 'Point not added',
+  removeCutPoint: 'Point not removed',
+  removeLastCutPoint: 'No point removed',
+  finishCutLine: 'Cut line refused',
+  cancelCutLine: 'Nothing cancelled',
   startSplitPlan: 'Split plan not started',
   addPlanLine: 'Line not added',
   removePlanLine: 'Line not removed',
+  setPlanLinePoint: 'Coordinate not changed',
+  insertPlanLinePoint: 'Point not added',
+  removePlanLinePoint: 'Point not removed',
   applySplitPlan: 'Split plan refused',
   previewDivide: 'Divide not possible',
   divideByArea: 'Divide refused',
@@ -152,6 +164,15 @@ export function declaredAreaWarning(parcel: Parcel): string {
   return ` Warning: the drawn area ${formatArea(check.measuredArea2)} differs ${pct} % from the declared ${formatAreaMm2(check.declaredMm2)}.`;
 }
 
+function cutPreviewText(preview: PlanPreview | null): string {
+  if (preview === null) return '';
+  if (preview.ok) {
+    const areas = preview.pieces.map((p) => formatArea(area2(p)));
+    return ` Preview: ${preview.pieces.length} pieces (${areas.join(', ')}).`;
+  }
+  return ` Cannot finish yet: ${REASON_TEXT[preview.reason]}.`;
+}
+
 /** The live-region text for the result of a command. */
 export function announce(command: Command, outcome: Outcome, state: EditorState): string {
   if (!outcome.ok) {
@@ -177,9 +198,11 @@ export function announce(command: Command, outcome: Outcome, state: EditorState)
     case 'draft-cancelled':
       return e.draft === 'drawing'
         ? 'Drawing cancelled.'
-        : e.draft === 'split-plan'
-          ? 'Split plan cancelled.'
-          : 'Divide preview cancelled.';
+        : e.draft === 'cutting'
+          ? 'Cut line cancelled.'
+          : e.draft === 'split-plan'
+            ? 'Split plan cancelled.'
+            : 'Divide preview cancelled.';
     case 'corner-moved':
       return `Corner ${e.index + 1} of ${nameOf(state, e.parcelId)} moved. Area ${areaOf(state, e.parcelId)}.${neighbours(e.changed)}`;
     case 'corner-inserted':
@@ -213,6 +236,25 @@ export function announce(command: Command, outcome: Outcome, state: EditorState)
       const areas = d.preview.pieces.map((p) => formatArea(area2(p)));
       return `Split plan: ${lines}, ${d.preview.pieces.length} pieces: ${areas.join(', ')}.`;
     }
+    case 'cut-point-placed': {
+      const snapped =
+        e.snapped === 'vertex'
+          ? ' Snapped to a corner.'
+          : e.snapped === 'edge'
+            ? ' Snapped to an edge.'
+            : '';
+      return `Cut point ${e.count} placed.${snapped}${cutPreviewText(e.preview)}`;
+    }
+    case 'cut-point-moved':
+      return `Cut point ${e.index + 1} moved.${cutPreviewText(e.preview)}`;
+    case 'cut-point-inserted':
+      return `Cut point ${e.index + 1} added.${cutPreviewText(e.preview)}`;
+    case 'cut-point-removed':
+      return `Cut point removed. ${plural(e.count, 'point', 'points')} left.${cutPreviewText(e.preview)}`;
+    case 'last-cut-point-removed':
+      return `Last cut point removed. ${plural(e.count, 'point', 'points')} left.${cutPreviewText(e.preview)}`;
+    case 'cut-line-cancelled':
+      return 'Cut line cancelled.';
     case 'divide-previewed': {
       const d = state.draft;
       if (d.kind !== 'divide-preview') return '';

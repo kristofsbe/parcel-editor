@@ -1,11 +1,4 @@
-import {
-  locatePoint,
-  snap,
-  toGrid,
-  vertices,
-  type GridLine,
-  type GridPoint,
-} from '@kristofsbe/parcel-geom';
+import { locatePoint, toGrid, vertices, type GridPoint } from '@kristofsbe/parcel-geom';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import {
   useCallback,
@@ -21,7 +14,7 @@ import {
 import type { Basemap } from './map/basemap.ts';
 import { mapData, parcelBounds } from './map/mapData.ts';
 import { ParcelMap } from './map/ParcelMap.tsx';
-import type { DrawMode, FinishedShape, LngLat, PlacedPoint } from './map/terraDraw.ts';
+import type { DrawMode, LngLat, PlacedPoint } from './map/terraDraw.ts';
 import {
   REASON_TEXT,
   toValue,
@@ -32,6 +25,7 @@ import { UI } from './text.ts';
 import { useParcelEditorStore } from './useParcelEditorStore.ts';
 import { useEditorController } from './views/controller.ts';
 import { CornerTable } from './views/CornerTable.tsx';
+import { CutPanel } from './views/CutPanel.tsx';
 import { DrawPanel } from './views/DrawPanel.tsx';
 import { Button, css } from './views/fields.tsx';
 import { ParcelTable } from './views/ParcelTable.tsx';
@@ -109,6 +103,13 @@ function isDirtyField(target: EventTarget | null): boolean {
   );
 }
 
+function handlesEnter(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    target.closest('input, button, textarea, select, a, summary') !== null
+  );
+}
+
 /**
  * Parcel editor: map, parcel and corner tables, split plan and divide, all
  * running the same domain commands on one store. Every action needs single
@@ -166,8 +167,14 @@ export function ParcelEditor({
 
   const draft = state.draft;
   const selected = state.document.parcels.find((p) => p.id === state.selection);
+  const cuttingParcel =
+    draft.kind === 'cutting'
+      ? state.document.parcels.find((p) => p.id === draft.targetId)
+      : draft.kind !== 'split-plan' && tool === 'cut'
+        ? selected
+        : undefined;
   const mode: DrawMode =
-    draft.kind === 'split-plan'
+    draft.kind === 'split-plan' || draft.kind === 'cutting'
       ? 'cut'
       : tool === 'draw'
         ? 'polygon'
@@ -188,13 +195,32 @@ export function ParcelEditor({
   };
 
   const onPlace = (point: PlacedPoint): void => {
-    if (point.kind === 'cut-end') {
-      editor.say(UI.cutStarted, 'status');
-      return;
-    }
     const p = gridOf(point.lngLat);
     if (p === undefined) return;
     const tol = toleranceMm(point.lngLat[1]);
+    if (point.kind === 'cut-end') {
+      const activeCut =
+        draft.kind === 'cutting'
+          ? draft.points
+          : draft.kind === 'split-plan'
+            ? draft.pendingLine
+            : [];
+      const cutSource = draft.kind === 'split-plan' ? id('plan') : id('cut');
+      const last = activeCut[activeCut.length - 1];
+      if (
+        last !== undefined &&
+        activeCut.length >= 2 &&
+        Math.hypot(p[0] - last[0], p[1] - last[1]) <= tol
+      ) {
+        run({ type: 'finishCutLine' }, { source: cutSource, focus: () => null });
+        return;
+      }
+      run(
+        { type: 'placeCutPoint', point: p, snapMm: tol },
+        { source: cutSource, focus: () => null },
+      );
+      return;
+    }
     const first = draft.kind === 'drawing' ? draft.points[0] : undefined;
     if (
       first !== undefined &&
@@ -206,26 +232,6 @@ export function ParcelEditor({
       return;
     }
     run({ type: 'placeCorner', point: p, snapMm: tol }, { source: id('draw') });
-  };
-
-  const onFinish = (shape: FinishedShape): void => {
-    if (shape.kind !== 'cut') return;
-    const [a, b] = shape.line;
-    if (a === undefined || b === undefined) return;
-    const pa = gridOf(a);
-    const pb = gridOf(b);
-    if (pa === undefined || pb === undefined) return;
-    // Cut ends snap to existing corners and edges like corners do.
-    const polygons = state.document.parcels.map((q) => q.polygon);
-    const line: GridLine = [
-      snap(pa, polygons, toleranceMm(a[1])).point,
-      snap(pb, polygons, toleranceMm(b[1])).point,
-    ];
-    if (draft.kind === 'split-plan') {
-      run({ type: 'addPlanLine', line }, { source: id('plan') });
-    } else {
-      run({ type: 'cut', line }, { source: id('cut') });
-    }
   };
 
   const onSelectAt = (lngLat: LngLat): void => {
@@ -272,25 +278,51 @@ export function ParcelEditor({
   const onKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
     if (isDirtyField(event.target)) return;
     const key = event.key.toLowerCase();
+    const activeCutLength =
+      draft.kind === 'cutting'
+        ? draft.points.length
+        : draft.kind === 'split-plan'
+          ? draft.pendingLine.length
+          : 0;
     if ((event.ctrlKey || event.metaKey) && !event.altKey && key === 'z') {
       event.preventDefault();
       run({ type: event.shiftKey ? 'redo' : 'undo' }, { focus: () => null });
+    } else if (
+      event.key === 'Enter' &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.shiftKey &&
+      activeCutLength >= 2 &&
+      !handlesEnter(event.target)
+    ) {
+      event.preventDefault();
+      run(
+        { type: 'finishCutLine' },
+        { source: draft.kind === 'split-plan' ? id('plan') : id('cut'), focus: () => null },
+      );
     } else if (event.key === 'Escape' && draft.kind !== 'none') {
       event.preventDefault();
-      run({ type: 'cancelDraft' }, { focus: () => null });
+      if (draft.kind === 'split-plan' && draft.pendingLine.length > 0) {
+        run({ type: 'cancelCutLine' }, { source: id('plan'), focus: () => null });
+      } else {
+        run({ type: 'cancelDraft' }, { focus: () => null });
+      }
     }
   };
 
   const hint =
     draft.kind === 'split-plan'
       ? UI.hintPlan
-      : tool === 'draw'
-        ? UI.hintDraw
-        : tool === 'cut'
-          ? selected === undefined
-            ? UI.hintCutNoSelection
-            : UI.hintCut
-          : UI.hintSelect;
+      : draft.kind === 'cutting'
+        ? UI.hintCut
+        : tool === 'draw'
+          ? UI.hintDraw
+          : tool === 'cut'
+            ? selected === undefined
+              ? UI.hintCutNoSelection
+              : UI.hintCut
+            : UI.hintSelect;
 
   const tools: [Tool, string][] = [
     ['select', UI.toolSelect],
@@ -383,7 +415,6 @@ export function ParcelEditor({
           label={UI.mapLabel}
           data={data}
           onPlace={onPlace}
-          onFinish={onFinish}
           onSelectAt={onSelectAt}
           resetAfterPlace
           {...(raster === undefined ? {} : { basemap: raster, basemapVisible: basemapOn })}
@@ -422,7 +453,11 @@ export function ParcelEditor({
           </p>
         )}
       </div>
-      {tool === 'draw' || draft.kind === 'drawing' ? <DrawPanel editor={editor} /> : null}
+      {(tool === 'draw' && draft.kind !== 'split-plan' && draft.kind !== 'cutting') ||
+      draft.kind === 'drawing' ? (
+        <DrawPanel editor={editor} />
+      ) : null}
+      {cuttingParcel === undefined ? null : <CutPanel editor={editor} parcel={cuttingParcel} />}
       <ParcelTable editor={editor} />
       {selected === undefined ? (
         <p className={`pe:m-0 ${css.hint}`}>{UI.splitNeedsSelection}</p>
