@@ -151,6 +151,7 @@ parcel-service (Java) and alert-fanout pin parcel-editor outputs by release URL 
 ### Consequences
 
 - Changing a fixture or a rule means a new fixtures version and a new release; consumers move by changing URL and hash.
+- The release only publishes a tag whose commit is on `main` and has green `verify`, `proof`, `workflow-lint` and `browser` runs (it waits up to 20 minutes for them). Assets are built with read-only permissions; only the `publish` job, which checks `SHA256SUMS` and uploads, gets `contents: write`.
 
 ## Spike 1: MapLibre 6 and Terra Draw in a React 19 component
 

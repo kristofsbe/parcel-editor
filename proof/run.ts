@@ -13,6 +13,7 @@ import { runScenarios } from './runner.ts';
 
 const root = resolve(import.meta.dirname, '..');
 const scenariosDir = join(root, 'proof/scenarios');
+const SCENARIO_NAME = /^[a-z0-9][a-z0-9-]*$/;
 
 function git(args: string[]): string | undefined {
   try {
@@ -49,12 +50,24 @@ if (!args.ok) {
 }
 
 const available = listScenarios();
+if (available.length === 0) {
+  // An empty inventory must never look like a green run.
+  console.error('no proof scenarios found in proof/scenarios');
+  process.exit(1);
+}
 const selected = args.scenarios[0] === 'all' ? available : args.scenarios;
-const missing = selected.filter((name) => !existsSync(join(scenariosDir, `${name}.ts`)));
-if (missing.length > 0 || selected.length === 0) {
-  console.error(`unknown scenario: ${missing.join(', ') || '(none found)'}`);
-  console.error(`available: ${available.join(', ')}`);
+const badNames = selected.filter((name) => !SCENARIO_NAME.test(name));
+if (badNames.length > 0) {
+  console.error(
+    `invalid scenario name: ${badNames.join(', ')} (expected ${String(SCENARIO_NAME)})`,
+  );
   process.exit(2);
+}
+// A named scenario without a file still goes through the runner: it clears any
+// earlier output for that path and writes a failed summary.
+const missing = selected.filter((name) => !existsSync(join(scenariosDir, `${name}.ts`)));
+if (missing.length > 0) {
+  console.error(`unknown scenario: ${missing.join(', ')}; available: ${available.join(', ')}`);
 }
 
 const seed = args.seed ?? getRandomValues(new Uint32Array(1))[0] ?? 0;
