@@ -1,5 +1,5 @@
 {
-  "$comment": "Mutation gate for parcel-geom, checked nightly by scripts/check-critical-mutants.ts. Each critical mutant must be killed and must still exist; the overall score must stay at or above the floor. See docs/decisions.md, ADR-007.",
+  "$comment": "Mutation gate for parcel-geom, checked on every release by scripts/check-critical-mutants.ts. Each critical mutant must be killed and must still exist; the overall score must stay at or above the floor. See docs/decisions.md, ADR-007.",
   "floor": 78,
   "critical": [
     {

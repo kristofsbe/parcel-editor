@@ -1,4 +1,4 @@
-// StrykerJS mutation testing for parcel-geom. Nightly only (see docs/decisions.md, ADR-007).
+// StrykerJS mutation testing for parcel-geom. Runs once per release (see docs/decisions.md, ADR-007).
 // Run from this package: `vp run mutation` at the repo root, or `stryker run` here.
 
 const concurrency = Number.parseInt(process.env.STRYKER_CONCURRENCY ?? '', 10);
@@ -18,7 +18,7 @@ export default {
   // The modules behind the editor's invariants: predicates, validity, area,
   // overlaps, cuts, split plans, the topology rule and snapping. divide.ts,
   // geojson.ts, crs.ts and grid.ts are left out to keep a run inside the
-  // nightly budget (all modules: 29 minutes on an M4 with 4 workers; these: 20).
+  // per-release budget (all modules: 29 minutes on an M4 with 4 workers; these: 20).
   mutate: [
     'src/predicates.ts',
     'src/area.ts',
@@ -36,7 +36,7 @@ export default {
   // (hours). With it, those mutants run only the tests that cover them, and
   // mutants reached only at module load are reported as ignored.
   ignoreStatic: true,
-  // Nightly runs are full runs, so results do not depend on an earlier report.
+  // Release runs are full runs, so results do not depend on an earlier report.
   incremental: false,
   // ubuntu-latest has 4 vCPUs.
   concurrency: Number.isSafeInteger(concurrency) && concurrency > 0 ? concurrency : 4,

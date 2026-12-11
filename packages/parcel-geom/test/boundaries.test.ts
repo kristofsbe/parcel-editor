@@ -1,4 +1,4 @@
-// Boundary cases found by mutation testing (nightly StrykerJS run): each test
+// Boundary cases found by mutation testing (StrykerJS): each test
 // kills a critical mutant listed in mutation/thresholds.json that survived the
 // rest of the suite.
 import { describe, expect, it } from 'vite-plus/test';

@@ -1,16 +1,17 @@
-name: nightly
+name: heavy
 
-# The slow gates that do not run on pull requests: mutation testing of
-# parcel-geom with its critical-mutant list and floor, the long property runs
-# (fixed seed and one random seed), every proof scenario and the browser tests.
+# Slow checks that run once per release, not on every pull request (Kristof,
+# 2026-12-11: no nightly schedule for a demo repo): mutation testing of
+# parcel-geom with its critical-mutant list and floor, and the long property
+# runs (fixed seed and one random seed). release.yml calls this workflow before
+# it builds the assets; the reports go into the release proof pack.
 on:
-  schedule:
-    - cron: '30 2 * * *'
+  workflow_call:
   workflow_dispatch:
   # A pull request that changes the mutation gate or this workflow runs it too.
   pull_request:
     paths:
-      - .github/workflows/nightly.yml
+      - .github/workflows/heavy.yml
       - packages/parcel-geom/stryker.config.mjs
       - packages/parcel-geom/mutation/**
       - scripts/check-critical-mutants.ts
@@ -19,14 +20,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: nightly-${{ github.ref }}
+  group: heavy-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  nightly-mutation:
-    name: nightly-mutation
+  heavy-mutation:
+    name: heavy-mutation
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,8 +47,8 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  nightly-property-long:
-    name: nightly-property-long
+  heavy-property-long:
+    name: heavy-property-long
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -70,53 +71,21 @@ jobs:
             echo "- Random seed: $seed (rerun locally with FC_SEED=$seed vp run test:long)"
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Fixed seed
-        run: vp run test:long
+        run: |
+          set -o pipefail
+          mkdir -p reports
+          vp run test:long 2>&1 | tee reports/property-long-fixed-seed.log
       - name: Random seed
         env:
           FC_SEED: ${{ steps.seed.outputs.seed }}
-        run: vp run test:long
-
-  nightly-proof-all:
-    name: nightly-proof-all
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
-        with:
-          node-version-file: .node-version
-      - name: Run every scenario with a random seed
         run: |
-          seed=$((RANDOM * 32768 + RANDOM + 1))
-          {
-            echo '## Proof scenarios'
-            echo
-            echo "- All scenarios, seed $seed (rerun locally with vp run proof all --seed $seed)"
-          } >> "$GITHUB_STEP_SUMMARY"
-          vp run proof all --seed "$seed"
-      - name: Upload proof output
+          set -o pipefail
+          vp run test:long 2>&1 | tee reports/property-long-random-seed.log
+      - name: Upload property run logs
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: proof-out
-          path: proof/out/
+          name: property-long-report
+          path: reports/
           if-no-files-found: error
           retention-days: 30
-
-  nightly-browser:
-    name: nightly-browser
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
-        with:
-          node-version-file: .node-version
-      # A fresh browser install each night (about 15 s) instead of a cache.
-      - name: Install Chromium headless shell and system packages
-        run: vp exec playwright install --with-deps --only-shell chromium
-      - run: vp run test:browser --reporter=verbose

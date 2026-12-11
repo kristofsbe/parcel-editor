@@ -371,7 +371,7 @@ describe('single cuts', () => {
 
 describe('validate', () => {
   // A timing check: under mutation testing the code is instrumented and many
-  // times slower, so the nightly Stryker run skips it.
+  // times slower, so the Stryker run skips it.
   it.skipIf(process.env['STRYKER_MUTATOR_WORKER'] !== undefined)(
     'a long staircase ring is validated in reasonable time',
     () => {
