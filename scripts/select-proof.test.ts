@@ -19,7 +19,7 @@ const base = ['keyboard', 'smoke', 'split'];
 
 function select(diff: string, options: { base?: string[]; gateChange?: boolean } = {}) {
   return selectScenarios({
-    changes: parseNameStatus(diff),
+    changes: parseNameStatus(diff.replaceAll('\t', '\0').replaceAll('\n', '\0')),
     base: options.base ?? base,
     head,
     gateChange: options.gateChange ?? false,
@@ -97,11 +97,27 @@ describe('selectScenarios', () => {
   });
 });
 
+describe('selectScenarios inventory checks', () => {
+  it('fails on an empty inventory, even for a docs-only diff', () => {
+    const r = selectScenarios({ changes: [], base: [], head: [], gateChange: true });
+    expect(r.ok).toBe(false);
+  });
+  it('fails on a scenario name that is not kebab-case', () => {
+    const r = selectScenarios({
+      changes: [],
+      base: [],
+      head: [{ name: 'Bad Name', covers: [] }],
+      gateChange: false,
+    });
+    expect(r.ok).toBe(false);
+  });
+});
+
 describe('parseNameStatus', () => {
-  it('reads the path of each line', () => {
-    expect(parseNameStatus('M\ta.ts\nD\tb.ts\n\n')).toEqual([
+  it('reads NUL-separated status and path fields', () => {
+    expect(parseNameStatus('M\0a.ts\0D\0b with\ttab.ts\0')).toEqual([
       { status: 'M', path: 'a.ts' },
-      { status: 'D', path: 'b.ts' },
+      { status: 'D', path: 'b with\ttab.ts' },
     ]);
   });
 });

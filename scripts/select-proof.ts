@@ -34,6 +34,8 @@ export type Selection =
   | { ok: false; error: string };
 
 const SCENARIO_FILE = /^proof\/scenarios\/([^/]+)\.ts$/;
+/** Same rule as proof/run.ts. */
+export const SCENARIO_NAME = /^[a-z0-9][a-z0-9-]*$/;
 const DOCS = [/\.md$/, /^docs\//, /^LICENSE$/];
 
 /** Scenario names in a list of repo paths (mirrors proof/run.ts listScenarios). */
@@ -44,15 +46,18 @@ export function scenarioInventory(paths: readonly string[]): string[] {
     .toSorted();
 }
 
-/** Parses `git diff --name-status --no-renames` output. */
+/**
+ * Parses `git diff -z --name-status --no-renames` output: NUL-separated
+ * status and path fields, so paths with tabs or newlines stay intact.
+ */
 export function parseNameStatus(text: string): Change[] {
-  return text
-    .split('\n')
-    .filter((line) => line.trim() !== '')
-    .map((line) => {
-      const [status = '', ...rest] = line.split('\t');
-      return { status, path: rest.at(-1) ?? '' };
-    });
+  const fields = text.split('\0');
+  if (fields.at(-1) === '') fields.pop();
+  const changes: Change[] = [];
+  for (let i = 0; i + 1 < fields.length; i += 2) {
+    changes.push({ status: fields[i] ?? '', path: fields[i + 1] ?? '' });
+  }
+  return changes;
 }
 
 /**
@@ -75,6 +80,12 @@ export function selectScenarios(input: {
   gateChange: boolean;
 }): Selection {
   const headNames = input.head.map((s) => s.name);
+  // An empty inventory would make every run a green skip.
+  if (headNames.length === 0) return { ok: false, error: 'no proof scenarios in proof/scenarios' };
+  const badNames = [...headNames, ...input.base].filter((name) => !SCENARIO_NAME.test(name));
+  if (badNames.length > 0) {
+    return { ok: false, error: `invalid scenario name: ${badNames.join(', ')}` };
+  }
   const deleted = input.base.filter((name) => !headNames.includes(name));
   if (deleted.length > 0 && !input.gateChange) {
     return {
@@ -134,7 +145,7 @@ function main(): number {
   }
 
   const listTree = (rev: string): string[] =>
-    git(root, ['ls-tree', '-r', '--name-only', rev, '--', 'proof/scenarios/']).split('\n');
+    git(root, ['ls-tree', '-r', '-z', '--name-only', rev, '--', 'proof/scenarios/']).split('\0');
   const head: ScenarioInfo[] = [];
   for (const name of scenarioInventory(listTree('HEAD'))) {
     const covers = parseCovers(readFileSync(join(root, `proof/scenarios/${name}.ts`), 'utf8'));
@@ -149,10 +160,13 @@ function main(): number {
 
   let selection: Selection;
   if (base === undefined) {
-    selection = { ok: true, scenarios: head.map((s) => s.name), reasons: ['no base: all'] };
+    selection =
+      head.length === 0
+        ? { ok: false, error: 'no proof scenarios in proof/scenarios' }
+        : { ok: true, scenarios: head.map((s) => s.name), reasons: ['no base: all'] };
   } else {
     const changes = parseNameStatus(
-      git(root, ['diff', '--name-status', '--no-renames', `${base}...HEAD`, '--']),
+      git(root, ['diff', '-z', '--name-status', '--no-renames', `${base}...HEAD`, '--']),
     );
     selection = selectScenarios({
       changes,
