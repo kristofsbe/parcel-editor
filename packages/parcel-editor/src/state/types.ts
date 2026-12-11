@@ -228,6 +228,7 @@ export type Effect =
       readonly via: SplitSource;
       readonly parentId: string;
       readonly parentName: string;
+      readonly parentPolygon: ValidPolygon;
       readonly pieceIds: readonly string[];
       readonly changed: readonly string[];
       readonly lines: readonly CutLine[];

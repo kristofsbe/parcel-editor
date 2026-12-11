@@ -709,6 +709,7 @@ describe('split effect lines', () => {
       throw new Error('expected split');
     expect(cutRes.outcome.effect.via).toBe('cut');
     expect(cutRes.outcome.effect.lines).toEqual([cutLine]);
+    expect(cutRes.outcome.effect.parentPolygon).toEqual(s0.document.parcels[0]?.polygon);
 
     const draft = run(
       s0,

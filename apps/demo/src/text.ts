@@ -58,6 +58,7 @@ export const TEXT = {
     mapNeedsJs: 'The editor needs JavaScript.',
     nameLabel: 'Set name',
     nameMissing: 'Enter a name for the set.',
+    nameReadOnly: 'Dataset names cannot be changed on the server.',
     editorLabel: 'Parcel editor',
     save: 'Save',
     saving: 'Saving…',

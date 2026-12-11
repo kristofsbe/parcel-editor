@@ -31,6 +31,7 @@ export function useParcelStore(): DemoStore | null {
           const drafts = browser.createBrowserStore({ storage });
           const sets = rest.createRestStore({ baseUrl, storage });
           setLoaded({
+            canRenameSet: sets.canRenameSet ?? false,
             list: () => sets.list(),
             load: (id) => sets.load(id),
             create: (input) => sets.create(input),

@@ -5,7 +5,7 @@
  * the current document replaces it (history is cleared). Uncontrolled: pass
  * `defaultValue` (read once) and optionally `onChange`.
  */
-import type { CutLine } from '@kristofsbe/parcel-geom';
+import type { CutLine, ValidPolygon } from '@kristofsbe/parcel-geom';
 import { useEffect, useReducer, useRef, useState } from 'react';
 import {
   announce,
@@ -26,6 +26,7 @@ import {
 export interface ParcelSplitEvent {
   readonly via: SplitSource;
   readonly parentId: string;
+  readonly parentPolygon: ValidPolygon;
   readonly pieceIds: readonly string[];
   readonly lines: readonly CutLine[];
 }
@@ -116,8 +117,8 @@ export function useParcelEditorStore(options: ParcelEditorStoreOptions = {}): Pa
     notified.current = store.state.document;
     if (!store.loaded) {
       if (store.outcome?.ok === true && store.outcome.effect.kind === 'split') {
-        const { via, parentId, pieceIds, lines } = store.outcome.effect;
-        onSplitRef.current?.({ via, parentId, pieceIds, lines });
+        const { via, parentId, parentPolygon, pieceIds, lines } = store.outcome.effect;
+        onSplitRef.current?.({ via, parentId, parentPolygon, pieceIds, lines });
       }
       onChangeRef.current?.(toValue(store.state));
     }

@@ -12,7 +12,7 @@
  * returns a result object; adapters never throw for bad or missing data.
  */
 import type { ParcelEditorValueInput } from '@kristofsbe/parcel-editor';
-import type { CutLine } from '@kristofsbe/parcel-geom';
+import type { CutLine, ValidPolygon } from '@kristofsbe/parcel-geom';
 
 export interface ParcelSet {
   readonly id: string;
@@ -65,6 +65,8 @@ export type StoreResult<T> =
 export interface SplitOperation {
   readonly kind: 'split';
   readonly parentId: string;
+  /** Parent shape right before the split, so edits made before splitting are applied first. */
+  readonly parentPolygon?: ValidPolygon;
   readonly pieceIds: readonly string[];
   readonly lines: readonly CutLine[];
 }
@@ -80,6 +82,8 @@ export interface SaveInput {
 }
 
 export interface ParcelStore {
+  /** Whether `save()` persists changes to the set name. Default: true. */
+  readonly canRenameSet?: boolean;
   list(): Promise<StoreResult<readonly ParcelSetSummary[]>>;
   load(id: string): Promise<StoreResult<ParcelSet>>;
   create(input: {

@@ -1174,6 +1174,7 @@ function applySplit(
       via,
       parentId: parent.id,
       parentName: parent.name,
+      parentPolygon: parent.polygon,
       pieceIds: ids,
       changed: [...s.changed].filter((id) => !ids.includes(id)).sort(),
       lines,
