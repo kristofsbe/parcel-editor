@@ -34,10 +34,31 @@ export function isGridCoordinate(v: number): boolean {
   return Number.isSafeInteger(v);
 }
 
-export function isGridPoint(p: readonly number[]): boolean {
+/** True when p is an array of exactly two safe integers. Accepts any value; never throws. */
+export function isGridPoint(p: unknown): p is GridPoint {
   return (
-    p.length === 2 && isGridCoordinate(p[0] ?? Number.NaN) && isGridCoordinate(p[1] ?? Number.NaN)
+    Array.isArray(p) &&
+    p.length === 2 &&
+    typeof p[0] === 'number' &&
+    typeof p[1] === 'number' &&
+    isGridCoordinate(p[0]) &&
+    isGridCoordinate(p[1])
   );
+}
+
+/** True when l is an array of exactly two grid points. Accepts any value; never throws. */
+export function isGridLine(l: unknown): l is GridLine {
+  return Array.isArray(l) && l.length === 2 && isGridPoint(l[0]) && isGridPoint(l[1]);
+}
+
+/**
+ * The minimum-area option of an options argument, or undefined when the
+ * argument is not an object (callers then use the default).
+ */
+export function minAreaOption(options: unknown): number | undefined {
+  if (typeof options !== 'object' || options === null) return undefined;
+  const v: unknown = (options as { minAreaMm2?: unknown }).minAreaMm2;
+  return typeof v === 'number' ? v : undefined;
 }
 
 export function inExtent(p: GridPoint, extent: Extent = GRID.extent): boolean {

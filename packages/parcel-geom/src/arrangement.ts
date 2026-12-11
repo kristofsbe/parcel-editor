@@ -16,7 +16,7 @@ import {
   comparePoints,
   compareRings,
   inExtent,
-  isGridPoint,
+  isGridLine,
   samePoint,
   type GridLine,
   type GridPoint,
@@ -70,11 +70,14 @@ function chordFail(reason: ChordReason, detail: string): ChordResult {
   return { ok: false, reason, detail };
 }
 
-/** Compute the chord of `line` through the simple counter-clockwise open ring. */
-export function chordOf(ring: readonly GridPoint[], line: GridLine): ChordResult {
+/**
+ * Compute the chord of `line` through the simple counter-clockwise open ring.
+ * `line` is user input: its shape is checked before it is read.
+ */
+export function chordOf(ring: readonly GridPoint[], line: unknown): ChordResult {
+  if (!isGridLine(line))
+    return chordFail('non-integer-coordinate', 'line must be two points of two safe integers each');
   const [a, b] = line;
-  if (!isGridPoint(a) || !isGridPoint(b))
-    return chordFail('non-integer-coordinate', 'line endpoints must be grid points');
   if (!inExtent(a) || !inExtent(b))
     return chordFail('out-of-extent', 'line endpoint outside the grid extent');
   if (samePoint(a, b)) return chordFail('cut-degenerate-line', 'line endpoints are equal');

@@ -18,19 +18,32 @@ import {
   lineThrough,
   lineThroughCentre,
 } from './helpers/arbitraries.ts';
+import { FC_RUNS } from './helpers/fc.ts';
 import { expectAreaBound, expectInsertedUsed, expectTiles } from './helpers/invariants.ts';
+import { expectOracleTiling } from './helpers/oracle.ts';
 
 const noMinimum = { minAreaMm2: 0 };
 
+// Minimum share of runs that must end in a successful plan, so a regression
+// that refuses multi-line plans cannot pass by returning refusals only.
+const MIN_OK_RANDOM = 0.4; // random lines across any polygon: about 0.55-0.63 succeed
+const MIN_OK_CENTRE = 0.9; // lines through the centre of a convex polygon: about 1.0
+const MIN_OK_CONCURRENT = 0.9; // concurrent lines through an interior point: about 1.0
+
+/** A polygon and 2..max lines (a plan with one line is covered by 'a plan with one line equals cut()'). */
 const withLines = (
   poly: fc.Arbitrary<ValidPolygon>,
   line: (p: ValidPolygon) => fc.Arbitrary<GridLine>,
   max = 4,
 ) =>
-  poly.chain((p) => fc.tuple(fc.constant(p), fc.array(line(p), { minLength: 1, maxLength: max })));
+  poly.chain((p) => fc.tuple(fc.constant(p), fc.array(line(p), { minLength: 2, maxLength: max })));
+
+/** Run the independent oracle on every 25th success. */
+const ORACLE_EVERY = 25;
 
 describe('splitPlan properties', () => {
   it('random line sets on convex and concave parcels: pieces valid, disjoint, inside the parent, exact area sum; refusals have reasons', () => {
+    let ok = 0;
     fc.assert(
       fc.property(withLines(anyPolygon(), lineAcross), ([p, lines]) => {
         const r = splitPlan(p, lines, noMinimum);
@@ -46,8 +59,11 @@ describe('splitPlan properties', () => {
         expectTiles(r.parent, r.pieces);
         expectInsertedUsed(r.parent, r.pieces, r.inserted);
         expectAreaBound(p, r.parent, r.inserted);
+        if (ok % ORACLE_EVERY === 0) expectOracleTiling(r.parent, r.pieces);
+        ok++;
       }),
     );
+    expect(ok).toBeGreaterThan(FC_RUNS * MIN_OK_RANDOM);
   });
 
   it('crossing lines through convex parcels: pieces = 1 + lines + crossings (general position)', () => {
@@ -77,15 +93,17 @@ describe('splitPlan properties', () => {
           );
           return;
         }
+        if (checked % ORACLE_EVERY === 0) expectOracleTiling(r.parent, r.pieces);
         checked++;
         expect(r.pieces.length).toBe(1 + lines.length + crossings);
         expectTiles(r.parent, r.pieces);
       }),
     );
-    expect(checked).toBeGreaterThan(0);
+    expect(checked).toBeGreaterThan(FC_RUNS * MIN_OK_CENTRE);
   });
 
   it('k lines through one interior grid point give 2k pieces that all share that vertex', () => {
+    let ok = 0;
     fc.assert(
       fc.property(
         convexPolygon().chain((p) =>
@@ -121,18 +139,23 @@ describe('splitPlan properties', () => {
           expect(r.pieces.length).toBe(2 * lines.length);
           for (const piece of r.pieces) expect(piece.ring).toContainEqual(c as GridPoint);
           expectTiles(r.parent, r.pieces);
+          if (ok % ORACLE_EVERY === 0) expectOracleTiling(r.parent, r.pieces);
+          ok++;
         },
       ),
     );
+    expect(ok).toBeGreaterThan(FC_RUNS * MIN_OK_CONCURRENT);
   });
 
   it('does not depend on the order of the lines', () => {
+    let ok = 0;
     fc.assert(
       fc.property(withLines(anyPolygon(), lineAcross, 3), fc.nat(), ([p, lines], k) => {
         const rotated = [...lines.slice(k % lines.length), ...lines.slice(0, k % lines.length)];
         const a = splitPlan(p, lines, noMinimum);
         const b = splitPlan(p, rotated, noMinimum);
         if (a.ok && b.ok) {
+          ok++;
           expect(b.pieces).toEqual(a.pieces);
           expect(b.inserted).toEqual(a.inserted);
           expect(b.parent).toEqual(a.parent);
@@ -141,6 +164,7 @@ describe('splitPlan properties', () => {
         }
       }),
     );
+    expect(ok).toBeGreaterThan(FC_RUNS * MIN_OK_RANDOM);
   });
 
   it('a plan with one line equals cut()', () => {

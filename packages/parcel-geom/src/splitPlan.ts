@@ -3,10 +3,19 @@
  * be a valid two-piece cut of the original parcel. Lines may cross; every
  * crossing is snapped once and shared by all pieces meeting there. The result
  * is the set of faces of the arrangement of the boundary and all lines.
+ *
+ * Check phases, in grid.json checkOrder.splitPlan order:
+ *   1. plan-empty: `lines` is not a non-empty array.
+ *   2. plan-line-invalid: the first line (by index) that is not a valid
+ *      two-piece cut of the original parcel on its own, with every cut check
+ *      including the minimum area; lineReason is that cut's reason.
+ *   3. plan-duplicate-line.
+ *   4. cut-snap-invalid: the arrangement of all lines after snapping.
+ *   5. piece-below-minimum-area: the faces of the arrangement.
  */
 import { arrange, chordOf, minArea2Of, type Chord, type InsertedVertex } from './arrangement.ts';
 import { cut, type CutReason } from './cut.ts';
-import { GRID, type GridLine, type GridPoint } from './grid.ts';
+import { GRID, minAreaOption, type GridLine, type GridPoint } from './grid.ts';
 import { qKey } from './predicates.ts';
 import { vertices, type ValidPolygon } from './validate.ts';
 
@@ -57,20 +66,21 @@ export type SplitPlanResult =
   | PlanFailure;
 
 /**
- * Check every line against the original parcel and return the chords on `ring`
- * (the parcel's ring, possibly with extra collinear vertices).
+ * Phases 1 to 3: check every line as a single cut of the original parcel (with
+ * `lineMinAreaMm2` as its minimum area) and return the chords on `ring` (the
+ * parcel's ring, possibly with extra collinear vertices). `lines` is user input.
  */
 export function planChords(
   polygon: ValidPolygon,
   ring: readonly GridPoint[],
-  lines: readonly GridLine[],
-  minAreaMm2: number | undefined,
+  lines: unknown,
+  lineMinAreaMm2: number | undefined,
 ): { readonly ok: true; readonly chords: readonly Chord[] } | PlanFailure {
   if (!Array.isArray(lines) || lines.length === 0)
     return { ok: false, reason: 'plan-empty', detail: 'no lines' };
-  const options = minAreaMm2 === undefined ? {} : { minAreaMm2 };
+  const options = lineMinAreaMm2 === undefined ? {} : { minAreaMm2: lineMinAreaMm2 };
   for (let i = 0; i < lines.length; i++) {
-    const r = cut(polygon, lines[i] as GridLine, options);
+    const r = cut(polygon, lines[i] as unknown as GridLine, options);
     if (!r.ok) {
       return {
         ok: false,
@@ -84,7 +94,7 @@ export function planChords(
   const chords: Chord[] = [];
   const seen = new Map<string, number>();
   for (let i = 0; i < lines.length; i++) {
-    const c = chordOf(ring, lines[i] as GridLine);
+    const c = chordOf(ring, lines[i]);
     if (!c.ok)
       return { ok: false, reason: 'cut-snap-invalid', detail: `internal: line ${i}: ${c.detail}` };
     const ka = qKey(c.chord.from.point);
@@ -111,9 +121,10 @@ export function splitPlan(
   options: SplitPlanOptions = {},
 ): SplitPlanResult {
   const ring = vertices(polygon);
-  const pre = planChords(polygon, ring, lines, options.minAreaMm2);
+  const minAreaMm2 = minAreaOption(options);
+  const pre = planChords(polygon, ring, lines, minAreaMm2);
   if (!pre.ok) return pre;
-  const r = arrange(ring, pre.chords, minArea2Of(options.minAreaMm2, GRID.minAreaMm2Default));
+  const r = arrange(ring, pre.chords, minArea2Of(minAreaMm2, GRID.minAreaMm2Default));
   if (!r.ok) return r;
   return { ok: true, pieces: r.value.pieces, inserted: r.value.inserted, parent: r.value.parent };
 }

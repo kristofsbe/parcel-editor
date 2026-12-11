@@ -8,11 +8,22 @@
  * in steps of 1 / |d| mm and the area on the low side is monotone in k (up to
  * the snapping of boundary points). The split-off piece and the first of the
  * equal parts lie on the low-offset side.
+ *
+ * Normative (grid.json divideTolerance.normative): the direction rule, the
+ * sweep side, the piece count, validity, area conservation and each piece
+ * within the tolerance of its target. Which of several cuts within the
+ * tolerance is returned (this code picks the closest offset found by the
+ * bisection) is reference output only.
+ *
+ * Check phases: divide-invalid-target, then divide-invalid-angle (both before
+ * any cut), then the search (divide-angle-not-possible, cut-snap-invalid or
+ * divide-tolerance-not-met, whichever the bisection meets first), then the
+ * final cut or split plan (cut-snap-invalid before piece-below-minimum-area).
  */
 import { area2 } from './area.ts';
 import type { InsertedVertex } from './arrangement.ts';
 import { cut, type CutResult } from './cut.ts';
-import { at, GRID, samePoint, type GridLine, type GridPoint } from './grid.ts';
+import { at, GRID, minAreaOption, samePoint, type GridLine, type GridPoint } from './grid.ts';
 import { dist2, floorDiv, gcd } from './predicates.ts';
 import { splitPlan } from './splitPlan.ts';
 import { vertices, type ValidPolygon } from './validate.ts';
@@ -28,6 +39,7 @@ export interface DivideOptions {
   readonly minAreaMm2?: number;
 }
 
+/** In check order for the two input checks; the rest depends on the search (see above). */
 export const DIVIDE_REASONS = [
   'divide-invalid-target',
   'divide-invalid-angle',
@@ -272,28 +284,59 @@ function solve(sw: Sweep, target2: bigint): Probe {
   return absBig(hiProbe.low2 - target2) < absBig(loProbe.low2 - target2) ? hiProbe : loProbe;
 }
 
+/** Phase 1: the target, read defensively (it is user input). */
+function checkTarget(
+  target: unknown,
+  total2: bigint,
+):
+  | { readonly ok: true; readonly target: DivideTarget }
+  | { readonly ok: false; readonly detail: string } {
+  if (typeof target !== 'object' || target === null)
+    return { ok: false, detail: 'target must be an object with a mode' };
+  const t = target as { mode?: unknown; targetMm2?: unknown; parts?: unknown };
+  if (t.mode === 'split-off') {
+    const v = t.targetMm2;
+    if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0 || 2 * v >= Number(total2))
+      return { ok: false, detail: 'target must be positive and smaller than the parcel' };
+    return { ok: true, target: { mode: 'split-off', targetMm2: v } };
+  }
+  if (t.mode === 'equal-parts') {
+    const n = t.parts;
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < 2 || n > MAX_PARTS)
+      return { ok: false, detail: `parts must be an integer from 2 to ${MAX_PARTS}` };
+    return { ok: true, target: { mode: 'equal-parts', parts: n } };
+  }
+  return { ok: false, detail: `unknown mode ${String(t.mode)}` };
+}
+
 export function divideByArea(
   polygon: ValidPolygon,
   target: DivideTarget,
   options: DivideOptions = {},
 ): DivideResult {
+  const total2 = area2(polygon);
+  const checked = checkTarget(target, total2);
+  if (!checked.ok) return fail('divide-invalid-target', checked.detail);
+  const opts: { angleDeg?: unknown } =
+    typeof options === 'object' && options !== null ? options : {};
+  const angleDeg = opts.angleDeg;
   const dir =
-    options.angleDeg === undefined
+    angleDeg === undefined
       ? defaultDirection(polygon)
-      : directionForAngle(options.angleDeg);
+      : typeof angleDeg === 'number'
+        ? directionForAngle(angleDeg)
+        : undefined;
   if (dir === undefined) return fail('divide-invalid-angle', 'angle must be a finite number');
   const sw = makeSweep(polygon, dir[0], dir[1]);
-  const total2 = area2(polygon);
   const toleranceMm2 = divideToleranceMm2(polygon);
   const tol2 = 2n * BigInt(toleranceMm2);
-  const minArea = options.minAreaMm2 === undefined ? {} : { minAreaMm2: options.minAreaMm2 };
+  const minAreaMm2 = minAreaOption(options);
+  const minArea = minAreaMm2 === undefined ? {} : { minAreaMm2 };
 
-  switch (target.mode) {
+  const goal = checked.target;
+  switch (goal.mode) {
     case 'split-off': {
-      const t = target.targetMm2;
-      if (!Number.isFinite(t) || t <= 0 || 2 * t >= Number(total2)) {
-        return fail('divide-invalid-target', 'target must be positive and smaller than the parcel');
-      }
+      const t = goal.targetMm2;
       const target2 = BigInt(Math.round(2 * t));
       const p = solve(sw, target2);
       if (!p.ok) return p;
@@ -320,10 +363,7 @@ export function divideByArea(
       };
     }
     case 'equal-parts': {
-      const n = target.parts;
-      if (!Number.isInteger(n) || n < 2 || n > MAX_PARTS) {
-        return fail('divide-invalid-target', `parts must be an integer from 2 to ${MAX_PARTS}`);
-      }
+      const n = goal.parts;
       const parts = BigInt(n);
       const lines: GridLine[] = [];
       let previous = sw.kMin;
@@ -362,11 +402,8 @@ export function divideByArea(
       };
     }
     default: {
-      const never: never = target;
-      return fail(
-        'divide-invalid-target',
-        `unknown mode ${String((never as { mode: unknown }).mode)}`,
-      );
+      const never: never = goal;
+      return fail('divide-invalid-target', `unknown target ${String(never)}`);
     }
   }
 }

@@ -1,6 +1,6 @@
 {
   "$schema": "./schema/fixtures.schema.json",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "category": "roundtrip",
   "cases": [
     {
@@ -75,7 +75,7 @@
     },
     {
       "id": "extent-min-corner",
-      "description": "Lower-left corner of the grid extent.",
+      "description": "Lower-left corner of the grid extent. The exact latitude is about 49.2934750165, close to a rounding boundary: proj4 2.23.0 gives 49.293475016 (expected), PROJ 9.8.1 gives 49.293475017. Both project back to this grid point, so both pass under grid.json wgs84.crossEngine.",
       "input": {
         "grid": [500000000, 500000000]
       },
