@@ -145,7 +145,7 @@ parcel-service (Java) and alert-fanout pin parcel-editor outputs by release URL 
 
 - A tag `vX.Y.Z` runs `.github/workflows/release.yml`: `vp run proof all --seed 1`, then `scripts/release-assets.ts`, then `gh release create`.
 - Assets: `results.json` (parcel-geom over the fixture corpus), `parcel-fixtures-X.Y.Z.tar.gz`, one `pnpm pack` tarball per non-private package, `proof-pack-vX.Y.Z.zip` and `SHA256SUMS`.
-- The tag must equal `fixtures/VERSION` and every packed package version.
+- The tag must equal every packed package version. The fixtures keep their own version (`fixtures/VERSION`), which names the fixtures tarball, so a package-only release does not bump the fixtures (changed 2026-12-11 for the first editor release).
 - The fixtures tarball is written in-process (ustar, sorted names, zero mtime and owner), so it does not depend on GNU tar and a rebuild of one commit gives the same tar bytes.
 - The shared rules (grid, snapping, shared-edge rule, WGS84 round trip, split conservation, reason codes) live in `fixtures/grid.json`, the schemas and `fixtures/README.md`.
 
