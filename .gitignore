@@ -21,3 +21,6 @@ reports/
 
 # StrykerJS sandbox (mutation testing)
 .stryker-tmp/
+
+# Cloudflare build output and generated types (apps/demo)
+.cloudflare/

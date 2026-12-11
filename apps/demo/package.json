@@ -1,0 +1,32 @@
+{
+  "name": "@kristofsbe/parcel-editor-demo",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Demo app for the parcel editor: TanStack Start on Cloudflare Workers, parcels saved in the browser.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@kristofsbe/parcel-editor": "workspace:*",
+    "@kristofsbe/parcel-geom": "workspace:*",
+    "@tanstack/react-router": "1.171.0",
+    "@tanstack/react-start": "1.170.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "2.0.3",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "axe-core": "4.14.1",
+    "cf": "1.1.0",
+    "tailwindcss": "4.3.5",
+    "vite": "8.4.2"
+  }
+}

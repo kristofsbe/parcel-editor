@@ -344,6 +344,31 @@ Seven critical mutants survived the existing suite. `packages/parcel-geom/test/b
 - Changing the code under a critical mutant can make its entry stale; the next release then fails until the entry is updated in a `gate-change` PR.
 - Pending: a report-only Bombadil campaign against the demo app in `heavy.yml`, once `apps/demo` is merged.
 
+## ADR-008: Demo app (TanStack Start on Cloudflare Workers)
+
+Date: 2026-12-11. Status: accepted.
+
+### Context
+
+The live demo shows the editor in a real app: a list of parcel sets, the editor, review and save, and recovery after a reload. It has no backend; parcels are saved in the browser. Spike 6 chose TanStack Start with server rendering on Cloudflare Workers (Free plan: 10 ms CPU per request), configured for the `cf` CLI.
+
+### Decision
+
+- `apps/demo` (private workspace package, joined to the root `tsconfig.json`). Dependencies, exact: `@tanstack/react-start` 1.170.1 and `@tanstack/react-router` 1.171.0 (the version react-start 1.170.1 pins), React 19.3.1. Dev: `vite` 8.4.2 (already in the lockfile through `@tailwindcss/vite`), `@vitejs/plugin-react` 6.3.1, `@cloudflare/vite-plugin` 2.0.3, `cf` 1.1.0, `tailwindcss` and `@tailwindcss/vite` 4.3.5 (as in ADR-006), `axe-core` 4.14.1 (browser tests, as in ADR-006).
+- The app runs on plain Vite (`vite dev`, `vite build`, `vite preview`), not `vp dev`: the TanStack Start and Cloudflare plugins are written against the `vite` package. Tests use Vite+ like the rest of the repo.
+- `cloudflare.config.ts` is the file `cf init` writes: Worker `parcel-editor`, entrypoint `@tanstack/react-start/server-entry`, `domains: ["parcel-editor.kristofs.be"]`, no account id. `@cloudflare/vite-plugin` loads it with Node and needs `cf/config`, so `cf` is a dev dependency. `cf init` was not run (the CLI was not installed on the build machine); the file was written by hand from spike 6. No Wrangler. The build writes the Build Output to `apps/demo/.cloudflare/output/v1/` (ignored by git).
+- pnpm: `workerd` may run its install script (`allowBuilds`). The Cloudflare packages published on 2026-12-10 are in `minimumReleaseAgeExclude`, as maplibre-gl was in spike 1. TanStack's agent skills stay unapproved.
+- Server rendering stays light: the server renders the page frame and loading text. The storage adapter, parcel-geom, the editor and the map load in the browser through dynamic imports (`<ClientOnly>` and `lazy`), so the Worker bundle does not run them.
+- Storage port `ParcelStore` (`src/store/ParcelStore.ts`): list, load, create, save, remove, reset, with result objects instead of exceptions. A set is saved whole, split pieces included, with a revision check (like `If-Match`). Drafts for reload recovery are a separate `DraftStore`, always in the browser. The localStorage adapter keeps all sets under one versioned key (`parcel-editor-demo/v1/sets`), so every save is one `setItem`; unreadable data (`corrupt`) and another format version (`version-mismatch`) are reported and never overwritten, and the page offers to delete the demo's keys. Values are checked with the editor's `fromValue` before every write. A REST adapter for parcel-service contract v0.3.1 is a stub with notes (`src/store/restStore.ts`).
+- Workspace packages resolve to their TypeScript source through the `@kristofsbe/source` condition in dev, build and tests (ADR-005), so the demo needs no package build first.
+- Tests: Vitest projects `unit:demo` (store adapter, Node) and `browser:demo` (the pages under a test router, real Chromium, axe).
+
+### Consequences
+
+- The deploy needs `cf deploy` run by hand from `apps/demo` after `vp run demo:build`; nothing in CI deploys.
+- If server rendering ever exceeds the CPU limit (error 1102), serve the routes as prerendered or SPA output.
+- Data lives in one browser profile only; clearing site data deletes it.
+
 ## Rejected agent changes
 
 Agent changes that a gate or review rejected, with the check that caught them.

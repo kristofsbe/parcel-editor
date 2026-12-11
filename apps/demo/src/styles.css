@@ -1,0 +1,44 @@
+/*
+ * Demo styles: Tailwind 4 theme and utilities without preflight, so the
+ * editor's own styles (prefix `pe`) are not reset. A few base rules below.
+ */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+@source './';
+@source not './**/*.test.*';
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    line-height: 1.5;
+    color: var(--color-slate-900);
+    background: var(--color-slate-50);
+  }
+
+  body {
+    margin: 0;
+  }
+
+  h1,
+  h2,
+  h3 {
+    line-height: 1.25;
+    margin: 0;
+  }
+
+  a {
+    color: var(--color-blue-800);
+  }
+
+  /* Visible keyboard focus everywhere. */
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 3px solid var(--color-blue-700);
+    outline-offset: 2px;
+  }
+
+  dialog::backdrop {
+    background: rgb(15 23 42 / 0.5);
+  }
+}
