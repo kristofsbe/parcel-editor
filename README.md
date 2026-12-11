@@ -9,12 +9,12 @@ A React editor for drawing, splitting and naming land parcels on a map. Areas ar
 - Live demo: https://parcel-editor.kristofs.be (parcels are stored in the browser; no backend).
 - Proof: [`docs/proof.md`](docs/proof.md) and the `proof-pack-vX.Y.Z.zip` asset on each [release](https://github.com/kristofsbe/parcel-editor/releases).
 
-Key numbers (see [`docs/proof.md`](docs/proof.md); v0.3.1 release proof-pack mutation score pending):
+Key numbers (release [v0.3.1](https://github.com/kristofsbe/parcel-editor/releases/tag/v0.3.1), see [`docs/proof.md`](docs/proof.md)):
 
-- 124 shared fixture cases; parcel-geom output over them published as `results.json`, and parcel-service checks the same cases against JTS.
-- Mutation score on parcel-geom (v0.2.1): 86.67 % (floor 78 %), 30 of 30 named critical mutants killed; v0.3.1 mutation run pending.
-- Property tests: 1,000 runs per property on every pull request, 10,000 per release.
-- Bombadil DOM campaign (report-only): 1,211 actions, 0 violations.
+- 124 shared fixture cases (`fixtures 0.2.0`, polyline cut lines included); parcel-geom output published as `results.json`, and parcel-service checks the same cases against JTS.
+- Mutation score on parcel-geom (v0.3.1): 84.52 % (floor 78 %), 30 of 30 named critical mutants killed (1,666 killed, 103 timeout, 274 survived, 50 no coverage).
+- Property tests: 1,000 runs per property on every pull request, 10,000 fixed seed + 10,000 random seed per release.
+- Bombadil DOM campaign (report-only, `ubuntu-latest`): 1,211 actions in 180.8 s, 0 violations.
 - axe: 0 violations against the WCAG 2.0, 2.1 and 2.2 A and AA rules in every browser test and proof scenario. This is an automatic check, not a conformance claim.
 
 ## 1. Recording
@@ -65,7 +65,18 @@ Every `summary.json` ends with `"pass": true` when the scenario passed. Videos a
 
 ## 5. Numbers
 
-- TODO: fill from the next release proof pack (test counts, scenario timings, tarball sizes, Worker CPU per request).
+From the [v0.3.1](https://github.com/kristofsbe/parcel-editor/releases/tag/v0.3.1) release proof pack (`proof-pack-v0.3.1.zip`, 35.2 MB) and `main`:
+
+- **Unit tests:** 433 passed in v0.3.1 (446 on `main` with the `parcel-service` `contract-v0.4.1` REST adapter); **Browser tests (Chromium):** 66 passed.
+- **Proof scenarios (`vp run proof all --seed 1`, `ubuntu-latest`):**
+  - `pointer`: 16 assertions, 6.2 s
+  - `split-plan`: 12 assertions, 7.9 s
+  - `divide`: 13 assertions, 5.5 s
+  - `no-drag-keyboard` (with Guidepup simulated transcript): 18 assertions, 13.3 s
+  - `demo-workflow`: 19 assertions, 11.6 s
+  - `smoke`: 4 assertions, 2 ms
+- **Release tarballs (v0.3.1):** `@kristofsbe/parcel-editor` 76.6 kB (`76,645` bytes), `@kristofsbe/parcel-geom` 35.8 kB (`35,835` bytes), `parcel-fixtures-0.2.0.tar.gz` 30.6 kB (`30,579` bytes), `results.json` 101.6 kB (`101,635` bytes).
+- **Bombadil campaign (report-only, `ubuntu-latest`):** 1,211 actions in 180.8 s, 0 violations.
 
 ## 6. Tested matrix and known limits
 
@@ -77,7 +88,7 @@ Every `summary.json` ends with `"pass": true` when the scenario passed. Videos a
 
 ## 7. Mutation result and corrections ledger
 
-- StrykerJS on parcel-geom runs before each release: 86.67 % (floor 78 %), 30 of 30 named critical mutants killed. Details in [`docs/decisions.md`](docs/decisions.md) (ADR-007).
+- StrykerJS on parcel-geom runs before each release: 84.52 % on v0.3.1 (floor 78 %), 30 of 30 named critical mutants killed (1,666 killed, 103 timeout, 274 survived, 50 no coverage; 2,093 total). Details in [`docs/decisions.md`](docs/decisions.md) (ADR-007).
 - Corrections ledger: the ast-grep rules in [`lint/rules/`](lint/rules/), each with rule tests and a canary that must fail.
 
 ## 8. Decisions and how this was built
