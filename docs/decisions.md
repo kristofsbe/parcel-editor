@@ -112,8 +112,8 @@ Date: 2026-12-11. Status: PASS.
 1. Each line is checked as a cut of the original target (same validator as `cut`).
 2. Each exact point where a cut meets the target boundary (not at a vertex) is computed once, as a rational.
 3. Conforming step: where a neighbour shares only part of an edge, the end points of the shared part are inserted into both edges first. They are grid points on the edge, so nothing moves.
-4. The point is snapped once (per axis `floor(v + 1/2)`, computed exactly) and inserted into the target and every neighbour whose edge contains it, in the same command.
-5. The resulting set is validated: every polygon valid, no interiors intersect, pieces tile the parent with its inserted vertices exactly.
+4. The point is snapped once (per axis `floor(v + 1/2)`, computed exactly) and inserted into the target and every neighbour whose edge contains it, in the same command. A chord end point at an existing target vertex is not snapped, but it is inserted into every neighbour edge that strictly contains it (added in fixtures 0.1.1 after review: before, such a neighbour kept an edge that ran past the cut end).
+5. The resulting set is validated: every polygon valid, no interiors intersect, pieces tile the parent with its inserted vertices exactly. The minimum area is checked last, so `cut-snap-invalid` comes before `piece-below-minimum-area` as `checkOrder.cut` states (fixed in 0.1.1).
 
 ### Finding
 
@@ -121,7 +121,7 @@ Inserting the snapped vertex into both parcels is not enough at a T-junction (fi
 
 ### Evidence
 
-- `fixtures/neighbour-cut.json`: 11 cases with hand-computed areas, all pass (the 11th, `partly-shared-edge-cut-outside-shared-part`, came from the PR verifier and fixed a real gap in the conforming step).
+- `fixtures/neighbour-cut.json`: 11 cases with hand-computed areas, all pass (the 11th, `partly-shared-edge-cut-outside-shared-part`, came from the PR verifier and fixed a real gap in the conforming step). Fixtures 0.1.1 adds 3 cases (cut and plan through a target vertex inside a neighbour edge, check order); all 4 changed expectations fail on 0.1.0.
 - `test/topology.property.test.ts`: jittered conforming grids and brick tilings with slanted, partly shared edges; random cuts and 1-3 line plans; no overlaps, shared edges identical, rule holds, area changes only by snapped vertices on unshared edges. 10,000 runs each in `test:long`.
 - Removing step 3 fails the T-junction fixture and both tiling properties; removing neighbour insertion fails 5 fixtures and all 4 topology properties.
 
@@ -131,6 +131,7 @@ Inserting the snapped vertex into both parcels is not enough at a T-junction (fi
 - `snap()` to an edge rounds the foot point to the grid, so a new neighbour drawn against a slanted edge does not share it exactly. Vertex snapping does.
 - The JTS side of spike 9 belongs to parcel-service.
 - A neighbour that touches the cut edge at a single corner makes some cuts within about 10 mm of that corner fail with `cut-snap-invalid`. This follows the rule as stated; conforming such corners would be a rule change and is parked.
+- Parked: an oblique divide of a 100 m square in an extent corner (for example at 30 degrees) returns `cut-snap-invalid`. The sweep line is clipped to the extent, and its end points must be grid points on the line, which lie about 1 km apart for that direction, so the last one inside the extent can fall inside the parcel (`cut-endpoint-inside` on every probe). 0, 45 and 90 degrees work there. No code change in 0.1.1.
 
 ## ADR-003: Release assets and the shared contract
 

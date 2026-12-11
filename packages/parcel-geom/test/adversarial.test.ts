@@ -263,6 +263,8 @@ describe('several lines', () => {
   });
 
   it('random line sets: every result is either a tiling or a listed refusal', () => {
+    let ok = 0;
+    const runs = Math.max(100, Math.floor(FC_RUNS / 2));
     fc.assert(
       fc.property(
         anyPolygon().chain((p) =>
@@ -277,10 +279,13 @@ describe('several lines', () => {
           expectTiles(r.parent, r.pieces);
           expectInsertedUsed(r.parent, r.pieces, r.inserted);
           expectAreaBound(p, r.parent, r.inserted);
+          ok++;
         },
       ),
-      { numRuns: Math.max(100, Math.floor(FC_RUNS / 2)) },
+      { numRuns: runs },
     );
+    // Enough plans succeed that a regression refusing them all would fail here.
+    expect(ok).toBeGreaterThan(runs * 0.3);
   });
 });
 

@@ -3,15 +3,38 @@
  *
  * Each point where a cut meets the target's boundary is computed once, snapped
  * once, and inserted into every parcel whose boundary passes through it, in the
- * same command. Where a neighbour shares only part of the edge, the end points
- * of the shared part are first inserted into both edges (they are grid points
- * on the edge, so nothing moves), so the snapped point lands on an identical
- * edge in both parcels. The whole resulting set is then validated: every
- * polygon valid and no two interiors intersect.
+ * same command. That holds for every chord end point: a snapped point inside a
+ * target edge, and an existing target vertex that lies strictly inside a
+ * neighbour's edge. Where a neighbour shares only part of the edge, the end
+ * points of the shared part are first inserted into both edges (they are grid
+ * points on the edge, so nothing moves), so the snapped point lands on an
+ * identical edge in both parcels. The whole resulting set is then validated:
+ * every polygon valid and no two interiors intersect.
+ *
+ * Check phases (grid.json checkOrder.set, then checkOrder.cut or
+ * checkOrder.splitPlan):
+ *   1. Set: duplicate-parcel-id, unknown-parcel, set-overlap.
+ *   2. Lines, each as a cut of the target alone. cutInSet: the chord reasons
+ *      and cut-snap-invalid of that cut. splitPlanInSet: plan-empty, then
+ *      plan-line-invalid (every cut check, minimum area included), then
+ *      plan-duplicate-line.
+ *   3. cut-snap-invalid: pieces, parent and neighbours after snapping are
+ *      valid and no two interiors intersect.
+ *   4. piece-below-minimum-area, last, so a geometry that cannot be built is
+ *      never reported as a small piece.
  */
+import { ringArea2 } from './area.ts';
 import { arrange, chordOf, minArea2Of, type InsertedVertex } from './arrangement.ts';
 import type { CutReason } from './cut.ts';
-import { at, GRID, samePoint, type GridLine, type GridPoint } from './grid.ts';
+import {
+  at,
+  GRID,
+  isGridPoint,
+  minAreaOption,
+  samePoint,
+  type GridLine,
+  type GridPoint,
+} from './grid.ts';
 import { overlaps, ringsOverlap } from './overlaps.ts';
 import {
   dot,
@@ -54,6 +77,8 @@ export type CutInSetResult =
   | (Omit<SetSuccess, 'pieces'> & { readonly pieces: readonly [ValidPolygon, ValidPolygon] })
   | { readonly ok: false; readonly reason: CutReason | SetReason; readonly detail: string };
 
+type Extra = Map<number, Array<{ q: QPoint; grid: GridPoint }>>;
+
 /** Insert extra points (all on the edge) into each edge, ordered along it. */
 function insertIntoEdges(
   ring: readonly GridPoint[],
@@ -91,22 +116,33 @@ function pointStrictlyInside(u: GridPoint, v: GridPoint, w: GridPoint): boolean 
   return !samePoint(u, w) && !samePoint(v, w) && onSegment(u, v, w);
 }
 
-function addExtra(
-  map: Map<number, Array<{ q: QPoint; grid: GridPoint }>>,
-  edge: number,
-  grid: GridPoint,
-): void {
+function addExtra(map: Extra, edge: number, grid: GridPoint): void {
   const list = map.get(edge) ?? [];
   if (!list.some((e) => samePoint(e.grid, grid))) list.push({ q: qFromGrid(grid), grid });
   map.set(edge, list);
 }
 
-export function splitPlanInSet(
-  set: readonly SetParcel[],
-  targetId: string,
-  lines: readonly GridLine[],
-  options: SplitPlanOptions = {},
-): SplitPlanInSetResult {
+/** Shape of a set entry: a string id and a polygon object with a ring of grid points. */
+function isSetParcel(v: unknown): v is SetParcel {
+  if (typeof v !== 'object' || v === null) return false;
+  const { id, polygon } = v as { id?: unknown; polygon?: unknown };
+  if (typeof id !== 'string' || typeof polygon !== 'object' || polygon === null) return false;
+  const ring: unknown = (polygon as { ring?: unknown }).ring;
+  return Array.isArray(ring) && ring.length >= 4 && ring.every((p) => isGridPoint(p));
+}
+
+/** Phase 1: the set itself. */
+function checkSet(set: readonly SetParcel[], targetId: string): SetFailure | number {
+  if (!Array.isArray(set))
+    return { ok: false, reason: 'unknown-parcel', detail: 'the set must be an array of parcels' };
+  for (let i = 0; i < set.length; i++) {
+    if (!isSetParcel(set[i]))
+      return {
+        ok: false,
+        reason: 'unknown-parcel',
+        detail: `set entry ${i} is not { id, polygon }`,
+      };
+  }
   const ids = new Set<string>();
   for (const p of set) {
     if (ids.has(p.id))
@@ -114,9 +150,8 @@ export function splitPlanInSet(
     ids.add(p.id);
   }
   const targetIndex = set.findIndex((p) => p.id === targetId);
-  const target = set[targetIndex];
-  if (target === undefined)
-    return { ok: false, reason: 'unknown-parcel', detail: `no parcel with id ${targetId}` };
+  if (targetIndex < 0)
+    return { ok: false, reason: 'unknown-parcel', detail: `no parcel with id ${String(targetId)}` };
   const clash = overlaps(set.map((p) => p.polygon))[0];
   if (clash !== undefined) {
     const [i, j] = clash;
@@ -126,17 +161,38 @@ export function splitPlanInSet(
       detail: `parcels ${set[i]?.id} and ${set[j]?.id} overlap`,
     };
   }
+  return targetIndex;
+}
 
+/**
+ * Phases 1 to 4 for one or more lines. `lineMinAreaMm2` is the minimum area of
+ * the per-line check in phase 2 (0 for a single cut, so that phase 3 comes
+ * before the minimum area as checkOrder.cut requires).
+ */
+function inSet(
+  set: readonly SetParcel[],
+  targetId: string,
+  lines: unknown,
+  minAreaMm2: number | undefined,
+  lineMinAreaMm2: number | undefined,
+): SplitPlanInSetResult {
+  // Phase 1.
+  const targetIndex = checkSet(set, targetId);
+  if (typeof targetIndex !== 'number') return targetIndex;
+  const target = set[targetIndex] as SetParcel;
+
+  // Phase 2.
   const ring = vertices(target.polygon);
-  const first = planChords(target.polygon, ring, lines, options.minAreaMm2);
+  const first = planChords(target.polygon, ring, lines, lineMinAreaMm2);
   if (!first.ok) return first;
+  const lineList = lines as readonly GridLine[];
 
-  // Conform partially shared edges on every edge that gets a snapped boundary point.
+  // Phase 3a: conform partially shared edges on every edge that gets a snapped boundary point.
   const others = set
     .map((p, i) => ({ index: i, parcel: p, ring: vertices(p.polygon) }))
     .filter((o) => o.index !== targetIndex);
-  const targetExtra = new Map<number, Array<{ q: QPoint; grid: GridPoint }>>();
-  const otherExtra = others.map(() => new Map<number, Array<{ q: QPoint; grid: GridPoint }>>());
+  const targetExtra: Extra = new Map();
+  const otherExtra = others.map((): Extra => new Map());
   for (const chord of first.chords) {
     for (const bp of [chord.from, chord.to]) {
       if (bp.kind !== 'edge') continue;
@@ -153,37 +209,45 @@ export function splitPlanInSet(
           for (const w of [u, v])
             if (pointStrictlyInside(p, q, w)) addExtra(targetExtra, bp.edge, w);
           for (const w of [p, q])
-            if (pointStrictlyInside(u, v, w))
-              addExtra(otherExtra[k] as Map<number, Array<{ q: QPoint; grid: GridPoint }>>, e, w);
+            if (pointStrictlyInside(u, v, w)) addExtra(otherExtra[k] as Extra, e, w);
         }
       });
     }
   }
   const conformed = insertIntoEdges(ring, targetExtra).map((e) => e.grid);
 
+  // Phase 3b: the arrangement of the target, without the minimum area.
   const chords = [];
-  for (let i = 0; i < lines.length; i++) {
-    const c = chordOf(conformed, lines[i] as GridLine);
+  for (let i = 0; i < lineList.length; i++) {
+    const c = chordOf(conformed, lineList[i]);
     if (!c.ok)
       return { ok: false, reason: 'cut-snap-invalid', detail: `internal: line ${i}: ${c.detail}` };
     chords.push(c.chord);
   }
-  const r = arrange(conformed, chords, minArea2Of(options.minAreaMm2, GRID.minAreaMm2Default));
+  const r = arrange(conformed, chords, 0n);
   if (!r.ok) return r;
 
+  // Every chord end point, exact, with the grid point it becomes: snapped
+  // points inside target edges, and target vertices the chords pass through.
+  const endPoints: Array<{ readonly exact: QPoint; readonly grid: GridPoint }> = [
+    ...r.value.boundarySnaps,
+  ];
+  for (const c of chords) {
+    for (const bp of [c.from, c.to])
+      if (bp.kind === 'vertex') endPoints.push({ exact: bp.point, grid: at(conformed, bp.index) });
+  }
+
+  // Phase 3c: insert the end points into the neighbours and validate them.
   const neighbours: SetParcel[] = [];
   const changed: string[] = [];
   for (let k = 0; k < others.length; k++) {
     const o = others[k] as (typeof others)[number];
-    const withConform = insertIntoEdges(
-      o.ring,
-      otherExtra[k] as Map<number, Array<{ q: QPoint; grid: GridPoint }>>,
-    );
-    const extra = new Map<number, Array<{ q: QPoint; grid: GridPoint }>>();
+    const withConform = insertIntoEdges(o.ring, otherExtra[k] as Extra);
+    const extra: Extra = new Map();
     for (let e = 0; e < withConform.length; e++) {
       const u = (withConform[e] as { grid: GridPoint }).grid;
       const v = (withConform[(e + 1) % withConform.length] as { grid: GridPoint }).grid;
-      for (const s of r.value.boundarySnaps) {
+      for (const s of endPoints) {
         if (!strictlyInside(u, v, s.exact)) continue;
         const list = extra.get(e) ?? [];
         list.push({ q: s.exact, grid: s.grid });
@@ -208,6 +272,7 @@ export function splitPlanInSet(
     changed.push(o.parcel.id);
   }
 
+  // Phase 3d: no overlaps between pieces and neighbours, or between changed neighbours.
   const finalRings = [...r.value.pieces, ...neighbours.map((p) => p.polygon)].map(vertices);
   for (let i = 0; i < r.value.pieces.length; i++) {
     for (let j = r.value.pieces.length; j < finalRings.length; j++) {
@@ -224,6 +289,19 @@ export function splitPlanInSet(
   if (changed.length > 0 && overlaps(neighbours.map((p) => p.polygon)).length > 0) {
     return { ok: false, reason: 'cut-snap-invalid', detail: 'neighbours overlap after snapping' };
   }
+
+  // Phase 4.
+  const minArea2 = minArea2Of(minAreaMm2, GRID.minAreaMm2Default);
+  for (const [i, piece] of r.value.pieces.entries()) {
+    const a2 = ringArea2(vertices(piece));
+    if (a2 < minArea2) {
+      return {
+        ok: false,
+        reason: 'piece-below-minimum-area',
+        detail: `piece ${i} has doubled area ${a2} mm², minimum is ${minArea2}`,
+      };
+    }
+  }
   return {
     ok: true,
     pieces: r.value.pieces,
@@ -234,13 +312,28 @@ export function splitPlanInSet(
   };
 }
 
+/**
+ * Several lines in one step inside a set. Order: checkOrder.set, then
+ * checkOrder.splitPlan (each line first as a full cut of the target alone).
+ */
+export function splitPlanInSet(
+  set: readonly SetParcel[],
+  targetId: string,
+  lines: readonly GridLine[],
+  options: SplitPlanOptions = {},
+): SplitPlanInSetResult {
+  const minAreaMm2 = minAreaOption(options);
+  return inSet(set, targetId, lines, minAreaMm2, minAreaMm2);
+}
+
+/** One cut inside a set. Order: checkOrder.set, then checkOrder.cut. */
 export function cutInSet(
   set: readonly SetParcel[],
   targetId: string,
   line: GridLine,
   options: SplitPlanOptions = {},
 ): CutInSetResult {
-  const r = splitPlanInSet(set, targetId, [line], options);
+  const r = inSet(set, targetId, [line], minAreaOption(options), 0);
   if (!r.ok) {
     if (r.reason === 'plan-line-invalid')
       return { ok: false, reason: r.lineReason, detail: r.detail };

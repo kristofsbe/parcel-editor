@@ -292,7 +292,8 @@
             ],
             "items": false,
             "minItems": 2
-          }
+          },
+          "description": "Reference output: the cut lines parcel-geom chose (closest offset)."
         },
         "targetsMm2": {
           "type": "array",
@@ -303,7 +304,8 @@
         "toleranceMm2": {
           "type": "number"
         }
-      }
+      },
+      "description": "pieces, lines and inserted are reference output: another implementation may cut at a different offset within toleranceMm2 (grid.json divideTolerance.referenceOnly). The piece count, sweep order, validity and tolerance are normative."
     },
     "neighbourOk": {
       "type": "object",
@@ -390,7 +392,8 @@
         "gridAgain": {
           "$ref": "#/$defs/point"
         }
-      }
+      },
+      "description": "lonLat is parcel-geom's output with proj4 2.23.0; other engines compare it with grid.json wgs84.crossEngine."
     },
     "reasonCode": {
       "description": "Every reason code; see grid.json reasonCodes for meanings.",

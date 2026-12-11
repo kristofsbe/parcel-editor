@@ -23,14 +23,25 @@ export type SnapResult =
     }
   | { readonly kind: 'none'; readonly point: GridPoint };
 
-/** Tolerance is in whole millimetres (fractions are dropped); a negative or non-finite one snaps nothing. */
+/**
+ * Tolerance is in whole millimetres (fractions are dropped); a negative or
+ * non-finite one snaps nothing. A point that is not two safe integers, or a set
+ * that is not an array, snaps nothing either (kind 'none', the point as given).
+ */
 export function snap(
   point: GridPoint,
   set: readonly ValidPolygon[],
   toleranceMm: number,
 ): SnapResult {
   const none: SnapResult = { kind: 'none', point };
-  if (!isGridPoint(point) || !Number.isFinite(toleranceMm) || toleranceMm < 0) return none;
+  if (
+    !isGridPoint(point) ||
+    !Array.isArray(set) ||
+    typeof toleranceMm !== 'number' ||
+    !Number.isFinite(toleranceMm) ||
+    toleranceMm < 0
+  )
+    return none;
   const tol = BigInt(Math.floor(toleranceMm));
   const tol2 = tol * tol;
 

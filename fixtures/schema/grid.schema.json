@@ -9,6 +9,9 @@
     "unit",
     "metres",
     "proj4",
+    "proj4WithoutTypeCrs",
+    "proj4Note",
+    "inputShape",
     "extentMm",
     "ring",
     "validity",
@@ -53,6 +56,13 @@
     "proj4": {
       "type": "string"
     },
+    "proj4WithoutTypeCrs": {
+      "type": "string",
+      "description": "proj4 without the +type=crs marker, for engines that reject it."
+    },
+    "proj4Note": {
+      "type": "string"
+    },
     "extentMm": {
       "type": "object",
       "required": ["minX", "minY", "maxX", "maxY", "inclusive"],
@@ -71,6 +81,30 @@
         },
         "inclusive": {
           "const": true
+        }
+      }
+    },
+    "inputShape": {
+      "type": "object",
+      "required": ["rule", "points", "lines", "divideTarget", "options", "sets"],
+      "properties": {
+        "rule": {
+          "type": "string"
+        },
+        "points": {
+          "type": "string"
+        },
+        "lines": {
+          "type": "string"
+        },
+        "divideTarget": {
+          "type": "string"
+        },
+        "options": {
+          "type": "string"
+        },
+        "sets": {
+          "type": "string"
         }
       }
     },
@@ -138,9 +172,12 @@
     },
     "sharedEdgeRule": {
       "type": "object",
-      "required": ["rule", "partlySharedEdges", "which", "validation"],
+      "required": ["rule", "chordEndAtTargetVertex", "partlySharedEdges", "which", "validation"],
       "properties": {
         "rule": {
+          "type": "string"
+        },
+        "chordEndAtTargetVertex": {
           "type": "string"
         },
         "partlySharedEdges": {
@@ -159,7 +196,7 @@
     },
     "divideTolerance": {
       "type": "object",
-      "required": ["floorMm2", "perimeterFactorMm", "rule"],
+      "required": ["floorMm2", "perimeterFactorMm", "rule", "normative", "referenceOnly"],
       "properties": {
         "floorMm2": {
           "type": "integer"
@@ -169,12 +206,26 @@
         },
         "rule": {
           "type": "string"
+        },
+        "normative": {
+          "type": "string"
+        },
+        "referenceOnly": {
+          "type": "string"
         }
       }
     },
     "wgs84": {
       "type": "object",
-      "required": ["decimals", "toGrid", "fromGrid", "roundTrip", "roundTripFromWgs84", "ties"],
+      "required": [
+        "decimals",
+        "toGrid",
+        "fromGrid",
+        "roundTrip",
+        "roundTripFromWgs84",
+        "ties",
+        "crossEngine"
+      ],
       "properties": {
         "decimals": {
           "type": "integer"
@@ -193,6 +244,22 @@
         },
         "ties": {
           "type": "string"
+        },
+        "crossEngine": {
+          "type": "object",
+          "required": ["toleranceDeg", "rule", "why"],
+          "properties": {
+            "toleranceDeg": {
+              "type": "number",
+              "minimum": 0
+            },
+            "rule": {
+              "type": "string"
+            },
+            "why": {
+              "type": "string"
+            }
+          }
         }
       }
     },

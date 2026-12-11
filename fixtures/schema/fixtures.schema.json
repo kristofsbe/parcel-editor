@@ -194,7 +194,7 @@
       "oneOf": [
         {
           "const": "non-integer-coordinate",
-          "description": "A coordinate is not a safe integer number of millimetres (or a point is not two numbers)."
+          "description": "A coordinate is not a safe integer number of millimetres (or a point is not two numbers, or a line is not two points)."
         },
         {
           "const": "out-of-extent",
@@ -258,7 +258,7 @@
         },
         {
           "const": "unknown-parcel",
-          "description": "The target id is not in the set."
+          "description": "The target id is not in the set, or the set is not a list of { id, polygon } parcels."
         },
         {
           "const": "duplicate-parcel-id",
@@ -649,9 +649,11 @@
                   "type": "number"
                 },
                 "pieceAreas2Mm2": {
-                  "$ref": "#/$defs/area2List"
+                  "$ref": "#/$defs/area2List",
+                  "description": "Reference output of parcel-geom (the closest offset), sorted ascending. Not normative: another cut within the tolerance is also correct."
                 }
-              }
+              },
+              "description": "Normative: pieceCount, toleranceMm2 and each piece (in sweep order) within toleranceMm2 of its target, plus validity and area conservation. pieceAreas2Mm2 is reference output (grid.json divideTolerance.referenceOnly)."
             },
             {
               "type": "object",
@@ -818,9 +820,11 @@
           "additionalProperties": false,
           "properties": {
             "lonLat": {
-              "$ref": "#/$defs/lonLat"
+              "$ref": "#/$defs/lonLat",
+              "description": "[longitude, latitude] in degrees, at most 9 decimals."
             }
-          }
+          },
+          "description": "parcel-geom's fromGrid(input.grid) (proj4 2.23.0, 9 decimals half up), normative for parcel-geom. Another engine passes when its own lonLat is within grid.json wgs84.crossEngine.toleranceDeg of this on each axis and both its lonLat and this lonLat project back to input.grid exactly."
         }
       }
     }

@@ -24,7 +24,9 @@ function projection(): Converter {
 
 /** Project WGS84 lon/lat to the grid. Undefined when the input or the result is not finite. */
 export function toGrid(lonLat: LonLat): GridPoint | undefined {
-  const [lon, lat] = lonLat;
+  if (!Array.isArray(lonLat) || lonLat.length < 2) return undefined;
+  const [lon, lat]: unknown[] = lonLat;
+  if (typeof lon !== 'number' || typeof lat !== 'number') return undefined;
   if (!Number.isFinite(lon) || !Number.isFinite(lat)) return undefined;
   const [x, y] = projection().forward([lon, lat]);
   if (x === undefined || y === undefined || !Number.isFinite(x) || !Number.isFinite(y))
@@ -39,8 +41,14 @@ export function roundDegrees(v: number, decimals: number = GRID.wgs84Decimals): 
   return Number(v.toFixed(d));
 }
 
-/** Inverse projection of a grid point, rounded to GRID.wgs84Decimals decimals. */
+/** Inverse projection of a grid point, rounded to GRID.wgs84Decimals decimals. [NaN, NaN] for a point that is not two finite numbers. */
 export function fromGrid(p: GridPoint, decimals: number = GRID.wgs84Decimals): LonLat {
+  if (
+    !Array.isArray(p) ||
+    p.length !== 2 ||
+    !p.every((v) => typeof v === 'number' && Number.isFinite(v))
+  )
+    return [Number.NaN, Number.NaN];
   const [lon, lat] = projection().inverse([p[0] / 1000, p[1] / 1000]);
   return [roundDegrees(lon ?? Number.NaN, decimals), roundDegrees(lat ?? Number.NaN, decimals)];
 }

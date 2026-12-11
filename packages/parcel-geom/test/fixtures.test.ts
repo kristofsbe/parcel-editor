@@ -34,6 +34,43 @@ function valid(ring: readonly Pt[]): ValidPolygon {
   return r.polygon;
 }
 
+function gcd(a: bigint, b: bigint): bigint {
+  let [x, y] = [a < 0n ? -a : a, b < 0n ? -b : b];
+  while (y !== 0n) [x, y] = [y, x % y];
+  return x;
+}
+
+/** grid.json divideTolerance.direction, written out again for the test. */
+function sweepDirection(ring: readonly Pt[], angleDeg: number | undefined): [bigint, bigint] {
+  if (angleDeg === undefined) {
+    let best = 0;
+    let bestLen = -1n;
+    for (let i = 0; i < ring.length; i++) {
+      const p = ring[i] as Pt;
+      const q = ring[(i + 1) % ring.length] as Pt;
+      const l = BigInt(q[0] - p[0]) ** 2n + BigInt(q[1] - p[1]) ** 2n;
+      if (l > bestLen) [best, bestLen] = [i, l];
+    }
+    const p = ring[best] as Pt;
+    const q = ring[(best + 1) % ring.length] as Pt;
+    const [ex, ey] = [BigInt(q[0] - p[0]), BigInt(q[1] - p[1])];
+    const g = gcd(ex, ey);
+    return [-ey / g, ex / g];
+  }
+  const a = ((angleDeg % 360) + 360) % 360;
+  const exact: Record<number, [bigint, bigint]> = {
+    0: [1n, 0n],
+    90: [0n, 1n],
+    180: [-1n, 0n],
+    270: [0n, -1n],
+  };
+  if (exact[a] !== undefined) return exact[a];
+  const x = BigInt(Math.round(Math.cos((a * Math.PI) / 180) * 1e6));
+  const y = BigInt(Math.round(Math.sin((a * Math.PI) / 180) * 1e6));
+  const g = gcd(x, y);
+  return [x / g, y / g];
+}
+
 const sortPoints = (pts: readonly GridPoint[]): GridPoint[] =>
   [...pts].sort((a, b) => (a[0] !== b[0] ? a[0] - b[0] : a[1] - b[1]));
 
@@ -126,6 +163,15 @@ describe('divide.json', () => {
           c.expected.ok ? c.expected.toleranceMm2 : 0,
         );
       });
+      // Normative sweep side: the first piece holds every parcel vertex with the
+      // smallest offset dx * y - dy * x.
+      const ring = valid(c.input.ring).ring.slice(0, -1) as Pt[];
+      const [dx, dy] = sweepDirection(ring, c.input.angleDeg);
+      const off = (p: Pt): bigint => dx * BigInt(p[1]) - dy * BigInt(p[0]);
+      const low = ring.reduce((m, p) => (off(p) < m ? off(p) : m), off(ring[0] as Pt));
+      for (const v of ring.filter((p) => off(p) === low))
+        expect(r.pieces[0]?.ring).toContainEqual(v);
+      // Reference output only (grid.json divideTolerance.referenceOnly): parcel-geom's closest offset.
       if (c.expected.pieceAreas2Mm2)
         expect(sortArea2(r.pieces.map(area2))).toEqual(c.expected.pieceAreas2Mm2);
       expect(overlaps(r.pieces)).toEqual([]);
@@ -168,6 +214,8 @@ describe('neighbour-cut.json', () => {
 describe('roundtrip.json', () => {
   for (const c of load<RoundtripCase>('roundtrip.json').cases) {
     it(c.id, () => {
+      // Exact for parcel-geom (its own output is normative); other engines use
+      // grid.json wgs84.crossEngine.
       expect(fromGrid(c.input.grid)).toEqual(c.expected.lonLat);
       expect(toGrid(c.expected.lonLat)).toEqual(c.input.grid);
     });

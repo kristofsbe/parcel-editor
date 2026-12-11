@@ -108,6 +108,26 @@ describe('fixtures contract', () => {
     expect(order['validate']).toEqual([...VALIDATE_REASONS]);
     expect(order['cut']).toEqual([...CUT_REASONS]);
     expect(order['splitPlan']).toEqual([...PLAN_REASONS]);
+    // Divide: the two input checks have a fixed order (target, then angle); the rest are phases.
+    expect(order['divide']?.slice(0, 2)).toEqual(['divide-invalid-target', 'divide-invalid-angle']);
+    expect(DIVIDE_REASONS.slice(0, 2)).toEqual(['divide-invalid-target', 'divide-invalid-angle']);
+    expect(order['set']?.slice(0, 3)).toEqual([
+      'duplicate-parcel-id',
+      'unknown-parcel',
+      'set-overlap',
+    ]);
+  });
+
+  it('grid.json states the 0.1.1 contract fields', () => {
+    const grid = readJson('grid.json') as {
+      proj4: string;
+      proj4WithoutTypeCrs: string;
+      wgs84: { crossEngine: { toleranceDeg: number } };
+    };
+    expect(grid.proj4WithoutTypeCrs).toBe(grid.proj4.replace(' +type=crs', ''));
+    expect(grid.proj4WithoutTypeCrs).not.toContain('+type=crs');
+    // 2.5e-9 degree (tolerance plus half a 9-decimal unit) stays under 0.5 mm on the ground.
+    expect(grid.wgs84.crossEngine.toleranceDeg).toBe(2e-9);
   });
 
   it('the schema checker rejects a broken case', () => {

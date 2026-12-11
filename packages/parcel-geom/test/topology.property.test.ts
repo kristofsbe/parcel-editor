@@ -17,27 +17,34 @@ import {
 import { locate, qPoint } from '../src/predicates.ts';
 import {
   brickTiling,
+  direction,
   jitteredGrid,
+  lineThrough,
   lineThroughCentre,
+  tJunctionGrid,
   type Tiling,
 } from './helpers/arbitraries.ts';
 import { FC_RUNS } from './helpers/fc.ts';
 import { expectTiles } from './helpers/invariants.ts';
+import { expectOracleTiling } from './helpers/oracle.ts';
 
 const noMinimum = { minAreaMm2: 0 };
 
-/** A tiling, the index of the target parcel and 1..maxLines lines through it. */
-const scenario = (tiling: fc.Arbitrary<Tiling>, maxLines: number) =>
+/** A tiling, the index of the target parcel and minLines..maxLines lines through it. */
+const scenario = (tiling: fc.Arbitrary<Tiling>, minLines: number, maxLines: number) =>
   tiling.chain((t) =>
     fc.integer({ min: 0, max: t.parcels.length - 1 }).chain((i) => {
       const target = (t.parcels[i] as SetParcel).polygon;
       return fc.tuple(
         fc.constant(t),
         fc.constant(i),
-        fc.array(lineThroughCentre(target), { minLength: 1, maxLength: maxLines }),
+        fc.array(lineThroughCentre(target), { minLength: minLines, maxLength: maxLines }),
       );
     }),
   );
+
+/** Run the independent oracle on every 25th success (about 40 cases per 1,000 runs). */
+const ORACLE_EVERY = 25;
 
 /** The topology rule: every inserted boundary vertex is a vertex of every parcel whose boundary passes through it. */
 function expectRule(all: readonly ValidPolygon[], inserted: readonly InsertedVertex[]): void {
@@ -50,7 +57,13 @@ function expectRule(all: readonly ValidPolygon[], inserted: readonly InsertedVer
   }
 }
 
-function check(t: Tiling, index: number, lines: readonly GridLine[], conforming: boolean): boolean {
+function check(
+  t: Tiling,
+  index: number,
+  lines: readonly GridLine[],
+  conforming: boolean,
+  oracle = false,
+): boolean {
   const target = t.parcels[index] as SetParcel;
   const r =
     lines.length === 1
@@ -65,6 +78,12 @@ function check(t: Tiling, index: number, lines: readonly GridLine[], conforming:
   expectRule(all, r.inserted);
   if (conforming) expect(sharedEdgeMismatches(all)).toEqual([]);
   expectTiles(r.parent, r.pieces);
+  if (oracle)
+    expectOracleTiling(
+      r.parent,
+      r.pieces,
+      r.neighbours.map((p) => p.polygon),
+    );
   // Unchanged neighbours are returned as is.
   for (const p of r.neighbours) {
     if (!r.changed.includes(p.id))
@@ -106,34 +125,101 @@ describe('cuts inside a set (topology rule)', () => {
   it('conforming grid of fields, random cut of one field: no overlaps, shared edges equal, rule holds', () => {
     let ok = 0;
     fc.assert(
-      fc.property(
-        scenario(jitteredGrid(), 1),
-        ([t, i, lines]) => void (check(t, i, lines, true) && ok++),
-      ),
+      fc.property(scenario(jitteredGrid(), 1, 1), ([t, i, lines]) => {
+        if (check(t, i, lines, true, ok % ORACLE_EVERY === 0)) ok++;
+      }),
     );
     expect(ok).toBeGreaterThan(FC_RUNS * 0.95);
   });
 
-  it('conforming grid of fields, random split plan of one field', () => {
+  it('conforming grid of fields, random split plan (2 or 3 lines) of one field', () => {
+    let ok = 0;
     fc.assert(
-      fc.property(scenario(jitteredGrid(), 3), ([t, i, lines]) => void check(t, i, lines, true)),
+      fc.property(scenario(jitteredGrid(), 2, 3), ([t, i, lines]) => {
+        if (check(t, i, lines, true, ok % ORACLE_EVERY === 0)) ok++;
+      }),
     );
+    expect(ok).toBeGreaterThan(FC_RUNS * 0.8);
   });
 
   it('brick tiling with slanted, partly shared edges (T-junctions): no overlaps, rule holds', () => {
     let ok = 0;
     fc.assert(
-      fc.property(
-        scenario(brickTiling(), 1),
-        ([t, i, lines]) => void (check(t, i, lines, false) && ok++),
-      ),
+      fc.property(scenario(brickTiling(), 1, 1), ([t, i, lines]) => {
+        if (check(t, i, lines, false, ok % ORACLE_EVERY === 0)) ok++;
+      }),
     );
     expect(ok).toBeGreaterThan(FC_RUNS * 0.95);
   });
 
-  it('brick tiling, random split plan of one field', () => {
+  it('brick tiling, random split plan (2 or 3 lines) of one field', () => {
+    let ok = 0;
     fc.assert(
-      fc.property(scenario(brickTiling(), 3), ([t, i, lines]) => void check(t, i, lines, false)),
+      fc.property(scenario(brickTiling(), 2, 3), ([t, i, lines]) => {
+        if (check(t, i, lines, false, ok % ORACLE_EVERY === 0)) ok++;
+      }),
     );
+    expect(ok).toBeGreaterThan(FC_RUNS * 0.8);
+  });
+});
+
+describe('cuts through an existing target vertex inside a neighbour edge', () => {
+  // The target has a vertex w strictly inside an edge it shares with a
+  // neighbour that has no vertex there (the only T-junction in the set). A cut
+  // through w must insert w into the neighbour (grid.json
+  // sharedEdgeRule.chordEndAtTargetVertex), so afterwards the set conforms.
+  const throughW = (extra: number) =>
+    tJunctionGrid().chain((s) => {
+      const target = s.parcels.find((p) => p.id === s.targetId) as SetParcel;
+      return fc.tuple(
+        fc.constant(s),
+        direction(),
+        fc.array(lineThroughCentre(target.polygon), { minLength: extra, maxLength: extra }),
+      );
+    });
+
+  const run = (extra: number): void => {
+    let ok = 0;
+    fc.assert(
+      fc.property(throughW(extra), ([s, dir, others]) => {
+        const [p, q] = s.edge;
+        // Not along the edge (that is cut-along-edge).
+        fc.pre(dir[0] * (q[1] - p[1]) - dir[1] * (q[0] - p[0]) !== 0);
+        const target = s.parcels.find((x) => x.id === s.targetId) as SetParcel;
+        expect(sharedEdgeMismatches(s.parcels.map((x) => x.polygon)).length).toBeGreaterThan(0);
+        const lines = [lineThrough(target.polygon, s.w, dir), ...others];
+        const r =
+          lines.length === 1
+            ? cutInSet(s.parcels, s.targetId, lines[0] as GridLine, noMinimum)
+            : splitPlanInSet(s.parcels, s.targetId, lines, noMinimum);
+        if (!r.ok) {
+          expect(['cut-snap-invalid', 'plan-line-invalid', 'plan-duplicate-line']).toContain(
+            r.reason,
+          );
+          return;
+        }
+        ok++;
+        const all = [...r.pieces, ...r.neighbours.map((x) => x.polygon)];
+        expect(sharedEdgeMismatches(all)).toEqual([]);
+        expect(overlaps(all)).toEqual([]);
+        expect(r.changed).toContain(s.neighbourId);
+        const n = r.neighbours.find((x) => x.id === s.neighbourId);
+        expect(n?.polygon.ring).toContainEqual(s.w);
+        expectTiles(r.parent, r.pieces);
+        if (ok % ORACLE_EVERY === 1)
+          expectOracleTiling(
+            r.parent,
+            r.pieces,
+            r.neighbours.map((x) => x.polygon),
+          );
+      }),
+    );
+    expect(ok).toBeGreaterThan(FC_RUNS * (extra === 0 ? 0.9 : 0.7));
+  };
+
+  it('a single cut through w: shared edges identical afterwards', () => run(0));
+  it('a split plan with a line through w and 1 or 2 more lines', () => {
+    run(1);
+    run(2);
   });
 });

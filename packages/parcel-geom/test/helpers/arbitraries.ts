@@ -253,3 +253,93 @@ export const brickTiling = (): fc.Arbitrary<Tiling> =>
       }
       return { parcels };
     });
+
+function gcdInt(a: number, b: number): number {
+  let x = Math.abs(a);
+  let y = Math.abs(b);
+  while (y !== 0) [x, y] = [y, x % y];
+  return x;
+}
+
+/**
+ * A conforming grid of quads whose node offsets are multiples of m (2..6), so
+ * every edge holds grid points strictly inside it. One parcel (the target) gets
+ * an extra collinear vertex `w` strictly inside an edge it shares with a
+ * neighbour, which has no vertex there: the only T-junction of the set.
+ */
+export interface TJunction {
+  readonly parcels: ReadonlyArray<{ readonly id: string; readonly polygon: ValidPolygon }>;
+  readonly targetId: string;
+  readonly neighbourId: string;
+  readonly w: GridPoint;
+  /** The shared edge that holds w. */
+  readonly edge: GridLine;
+}
+
+export const tJunctionGrid = (): fc.Arbitrary<TJunction> =>
+  fc
+    .record({
+      rows: fc.integer({ min: 1, max: 2 }),
+      cols: fc.integer({ min: 2, max: 3 }),
+      m: fc.integer({ min: 2, max: 6 }),
+      cell: fc.integer({ min: 6_000, max: 20_000 }),
+      jitter: fc.array(
+        fc.tuple(fc.integer({ min: -1500, max: 1500 }), fc.integer({ min: -1500, max: 1500 })),
+        { minLength: 16, maxLength: 16 },
+      ),
+      pick: fc.nat(),
+      edgePick: fc.nat(),
+      along: fc.nat(),
+    })
+    .map(({ rows, cols, m, cell, jitter, pick, edgePick, along }): TJunction | undefined => {
+      const node = (r: number, c: number): GridPoint => {
+        const interior = r > 0 && r < rows && c > 0 && c < cols;
+        const [jx, jy] = interior ? (jitter[(r * 4 + c) % 16] as [number, number]) : [0, 0];
+        return at0(m * (c * cell + jx), m * (r * cell + jy));
+      };
+      const parcels: Array<{ id: string; polygon: ValidPolygon }> = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const v = validate([node(r, c), node(r, c + 1), node(r + 1, c + 1), node(r + 1, c)]);
+          if (v.ok) parcels.push({ id: `p${r}-${c}`, polygon: v.polygon });
+        }
+      }
+      if (parcels.length < 2) return undefined;
+      const t = pick % parcels.length;
+      const target = parcels[t] as { id: string; polygon: ValidPolygon };
+      const ring = target.polygon.ring.slice(0, -1);
+      const key = (p: GridPoint, q: GridPoint): string => `${p[0]},${p[1]},${q[0]},${q[1]}`;
+      const shared: Array<{ i: number; neighbour: string }> = [];
+      for (let i = 0; i < ring.length; i++) {
+        const p = ring[i] as GridPoint;
+        const q = ring[(i + 1) % ring.length] as GridPoint;
+        for (const o of parcels) {
+          if (o.id === target.id) continue;
+          const oring = o.polygon.ring.slice(0, -1);
+          for (let j = 0; j < oring.length; j++) {
+            const u = oring[j] as GridPoint;
+            const v = oring[(j + 1) % oring.length] as GridPoint;
+            if (key(p, q) === key(v, u)) shared.push({ i, neighbour: o.id });
+          }
+        }
+      }
+      const chosen = shared[edgePick % Math.max(shared.length, 1)];
+      if (chosen === undefined) return undefined;
+      const p = ring[chosen.i] as GridPoint;
+      const q = ring[(chosen.i + 1) % ring.length] as GridPoint;
+      const g = gcdInt(q[0] - p[0], q[1] - p[1]);
+      const k = 1 + (along % (g - 1));
+      const w: GridPoint = [p[0] + ((q[0] - p[0]) / g) * k, p[1] + ((q[1] - p[1]) / g) * k];
+      const withW = [...ring.slice(0, chosen.i + 1), w, ...ring.slice(chosen.i + 1)];
+      const v = validate(withW);
+      if (!v.ok) return undefined;
+      parcels[t] = { id: target.id, polygon: v.polygon };
+      return {
+        parcels,
+        targetId: target.id,
+        neighbourId: chosen.neighbour,
+        w,
+        edge: [p, q] as GridLine,
+      };
+    })
+    .filter((s): s is TJunction => s !== undefined);

@@ -52,10 +52,10 @@ export function validate(input: readonly (readonly number[])[]): ValidateResult 
   const raw: GridPoint[] = [];
   for (let i = 0; i < input.length; i++) {
     const p: unknown = input[i];
-    if (!Array.isArray(p) || !isGridPoint(p as readonly number[])) {
+    if (!isGridPoint(p)) {
       return fail('non-integer-coordinate', `point ${i} must be two safe integers`);
     }
-    raw.push([p[0] as number, p[1] as number]);
+    raw.push([p[0], p[1]]);
   }
   for (let i = 0; i < raw.length; i++) {
     const p = raw[i] as GridPoint;
