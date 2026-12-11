@@ -85,6 +85,11 @@ jobs:
       - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
         with:
           node-version-file: .node-version
+      # Browser proof scenarios drive the built demo in Chromium (no cache in a release workflow).
+      - name: Install Chromium headless shell and system packages
+        run: vp exec playwright install --with-deps --only-shell chromium
+      - name: Build the demo
+        run: node proof/browser.ts build
       - run: vp run proof all --seed 1
       - name: Unit test report
         run: vp test --project 'unit:*' --reporter=default --reporter=json --outputFile.json=reports/unit-tests.json
