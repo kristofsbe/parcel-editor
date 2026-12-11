@@ -185,7 +185,11 @@ export function CommitInput({
   );
 }
 
-/** A plain labelled text field for forms that submit several values at once. */
+/**
+ * A plain labelled text field for forms that submit several values at once.
+ * While it holds text it is marked `data-pe-dirty`, so the editor's Ctrl+Z
+ * and Escape shortcuts leave it alone.
+ */
 export function Field({
   id,
   label,
@@ -221,9 +225,19 @@ export function Field({
         spellCheck={false}
         className={`${css.input} ${css.number}`}
         value={value}
+        data-pe-dirty={value === '' ? undefined : 'true'}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy === '' ? undefined : describedBy}
         onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          // Escape clears typed text first; the editor's Escape (cancel the
+          // drawing or plan) only runs from an empty field.
+          if (event.key === 'Escape' && value !== '') {
+            event.preventDefault();
+            event.stopPropagation();
+            onChange('');
+          }
+        }}
       />
       {hint === undefined ? null : (
         <p id={hintId} className={`pe:m-0 ${css.hint}`}>
