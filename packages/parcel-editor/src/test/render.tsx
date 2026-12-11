@@ -44,3 +44,20 @@ export function pixelToLngLat(
   const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * wy) / world))) * 180) / Math.PI;
   return [lng, lat];
 }
+
+/** Inverse of pixelToLngLat: the screen position of a longitude and latitude. */
+export function lngLatToPixel(
+  [lng, lat]: readonly [number, number],
+  center: readonly [number, number],
+  zoom: number,
+  size: { width: number; height: number },
+): [number, number] {
+  const world = 512 * 2 ** zoom;
+  const mercY = (la: number): number => {
+    const phi = (la * Math.PI) / 180;
+    return ((1 - Math.log(Math.tan(Math.PI / 4 + phi / 2)) / Math.PI) / 2) * world;
+  };
+  const x = ((lng - center[0]) / 360) * world + size.width / 2;
+  const y = mercY(lat) - mercY(center[1]) + size.height / 2;
+  return [x, y];
+}
