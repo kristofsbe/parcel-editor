@@ -1,5 +1,3 @@
-<!-- draft: needs Gemini pass -->
-
 # @kristofsbe/parcel-geom
 
 Exact geometry for land parcels on a 1 mm grid in EPSG:3812 (Belgian Lambert 2008): validate a parcel, measure its area, cut it, split it with a plan of several lines, divide it by area, and keep neighbours exact while doing so. Pure TypeScript, no DOM, one runtime dependency (proj4, used only at the WGS84 edge).
@@ -12,7 +10,7 @@ Area here is planar area in EPSG:3812 on the millimetre grid, exact to 0.5 mm².
 - `validate()` is the only way to get a `ValidPolygon`. It accepts open or closed rings in either orientation and returns the canonical form: counter-clockwise, starting at the smallest (x, then y) vertex, closed, collinear vertices kept.
 - All predicates are exact. Coordinates reach about 8e8 mm, so cross products can exceed 2^53; orientation uses doubles only when every difference is below 2^26 and BigInt otherwise. Computed points are exact rationals.
 - A computed point (cut meets boundary, two cuts cross) is snapped once, per axis `floor(v + 1/2)` (as JTS `PrecisionModel(1.0)`), and shared by every piece and neighbour that meets there. Every result is validated after snapping; if snapping breaks validity the operation is refused with `cut-snap-invalid`.
-- Errors are values: every function returns `{ ok: true, ... } | { ok: false, reason, detail }` and never throws. Arguments are checked for shape before they are read: a malformed point or line (null, NaN, strings, wrong arity) is `non-integer-coordinate` (a cut line with fewer than 2 or more than 64 points is `cut-point-count`), a malformed divide target `divide-invalid-target`, a set that is not an array of `{ id, polygon }` `unknown-parcel`; options that are not an object mean the defaults (`grid.json` `inputShape`). Polygons must come from `validate()`.
+- Validation and editing operations return `{ ok: true, ... } | { ok: false, reason, detail }`. Arguments are checked for shape before they are read: a malformed point or line (null, NaN, strings, wrong arity) is `non-integer-coordinate` (a cut line with fewer than 2 or more than 64 points is `cut-point-count`), a malformed divide target `divide-invalid-target`, a set that is not an array of `{ id, polygon }` `unknown-parcel`; options that are not an object mean the defaults (`grid.json` `inputShape`). Polygons must come from `validate()`.
 
 The rules, tolerances and reason codes are in [`fixtures/grid.json`](../../fixtures/grid.json) and the fixture schema.
 

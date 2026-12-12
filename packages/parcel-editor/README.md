@@ -1,5 +1,3 @@
-<!-- draft: needs Gemini pass -->
-
 # @kristofsbe/parcel-editor
 
 A React component to draw, split and name land parcels on a MapLibre map. Every action works with single clicks or with the keyboard only. Shapes are kept on a 1 mm grid in Belgian Lambert 2008 (EPSG:3812), and the editor refuses invalid or overlapping parcels.
@@ -9,7 +7,7 @@ A React component to draw, split and name land parcels on a MapLibre map. Every 
 The package is not on npm. Each GitHub release has the tarball and a `SHA256SUMS` file. Check the hash, then install the file:
 
 ```sh
-VERSION=0.2.1
+VERSION=0.3.1
 BASE=https://github.com/kristofsbe/parcel-editor/releases/download/v$VERSION
 curl -fLO "$BASE/kristofsbe-parcel-editor-$VERSION.tgz"
 curl -fLO "$BASE/SHA256SUMS"
@@ -136,6 +134,8 @@ Pass a stable value object, for example from `useState`. A new object with the s
 A value that cannot be loaded (bad JSON shape, blank name, overlap and so on) is refused. The editor keeps its current parcels, shows the reason and announces it to screen readers.
 
 ## Props
+
+On the main branch, the optional `onSplit(event: ParcelSplitEvent)` callback exposes the original polygon, cut lines and piece IDs so a host can replay the operation on a server. It runs before `onChange`. This callback was added after the packaged v0.3.1 release.
 
 | Prop           | Type                                 | Default           | Notes                                                                      |
 | -------------- | ------------------------------------ | ----------------- | -------------------------------------------------------------------------- |

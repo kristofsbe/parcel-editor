@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="458" viewBox="0 0 1100 458" role="img" aria-labelledby="heading summary">
+  <title id="heading">Editing a field in the browser</title>
+  <desc id="summary">Map clicks and typed coordinates issue commands to one reducer. The geometry library validates the proposed change. Both views share the same state and the host saves a GeoJSON collection to the browser or the optional REST service.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" fill="none" stroke="#116455" stroke-width="1.5"/></marker>
+  </defs>
+  <rect width="1100" height="458" fill="#f5f8fa" rx="14"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#132b3a">
+    <text x="36" y="45" text-anchor="start" font-size="21" font-weight="700" fill="#116455">Edit and preview</text>
+    <rect x="38" y="82" width="292" height="110" rx="10" stroke="#becfd9" stroke-width="2" fill="white"/>
+    <text x="184" y="131" text-anchor="middle" font-size="24" font-weight="700" fill="#132b3a">React controls</text>
+    <text x="184" y="165" text-anchor="middle" font-size="20" font-weight="400" fill="#3e5666">Map or coordinate table</text>
+    <rect x="404" y="82" width="292" height="110" rx="10" stroke="#116455" stroke-width="2" fill="#d9efe6"/>
+    <text x="550" y="131" text-anchor="middle" font-size="24" font-weight="700" fill="#132b3a">Editor reducer</text>
+    <text x="550" y="165" text-anchor="middle" font-size="20" font-weight="400" fill="#3e5666">Draft, selection and undo</text>
+    <rect x="770" y="82" width="292" height="110" rx="10" stroke="#becfd9" stroke-width="2" fill="white"/>
+    <text x="916" y="131" text-anchor="middle" font-size="24" font-weight="700" fill="#132b3a">Geometry library</text>
+    <text x="916" y="165" text-anchor="middle" font-size="20" font-weight="400" fill="#3e5666">Validate and split on a grid</text>
+    <path d="M338 137H396" fill="none" stroke="#116455" stroke-width="3" stroke-linejoin="round" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <path d="M704 137H762" fill="none" stroke="#116455" stroke-width="3" stroke-linejoin="round" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <path d="M550 194V296" fill="none" stroke="#116455" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+    <text x="575" y="253" text-anchor="start" font-size="20" font-weight="400" fill="#116455">Validated GeoJSON</text>
+    <text x="36" y="255" text-anchor="start" font-size="21" font-weight="700" fill="#116455">Save a parcel set</text>
+    <rect x="38" y="303" width="292" height="110" rx="10" stroke="#becfd9" stroke-width="2" fill="white"/>
+    <text x="184" y="352" text-anchor="middle" font-size="24" font-weight="700" fill="#132b3a">Browser storage</text>
+    <text x="184" y="386" text-anchor="middle" font-size="20" font-weight="400" fill="#3e5666">Default in the live demo</text>
+    <rect x="404" y="303" width="292" height="110" rx="10" stroke="#116455" stroke-width="2" fill="#d9efe6"/>
+    <text x="550" y="352" text-anchor="middle" font-size="24" font-weight="700" fill="#132b3a">Demo app</text>
+    <text x="550" y="386" text-anchor="middle" font-size="20" font-weight="400" fill="#3e5666">Choose one storage adapter</text>
+    <rect x="770" y="303" width="292" height="110" rx="10" stroke="#becfd9" stroke-width="2" fill="white"/>
+    <text x="916" y="352" text-anchor="middle" font-size="24" font-weight="700" fill="#132b3a">Parcel Service</text>
+    <text x="916" y="386" text-anchor="middle" font-size="20" font-weight="400" fill="#3e5666">Optional REST API</text>
+    <path d="M402 358H338" fill="none" stroke="#116455" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+    <path d="M698 358H762" fill="none" stroke="#116455" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  </g>
+</svg>
