@@ -247,6 +247,7 @@ function SetEditor({
   };
 
   const save = async () => {
+    if (saving) return;
     if (blockedReason !== null) {
       setStatus('');
       setProblem(blockedReason);
@@ -309,7 +310,7 @@ function SetEditor({
             <input
               id={`${ids}-name`}
               value={canRenameSet ? name : saved.name}
-              readOnly={!canRenameSet}
+              readOnly={saving || !canRenameSet}
               onChange={canRenameSet ? (e) => setName(e.target.value) : undefined}
               aria-invalid={nameMissing ? true : undefined}
               aria-describedby={canRenameSet ? undefined : `${ids}-name-hint`}
@@ -365,19 +366,25 @@ function SetEditor({
 
       {geocode !== undefined && <PlaceSearch geocode={geocode} onChoose={showPlace} />}
 
-      <Suspense fallback={<p className="m-0">{TEXT.edit.loadingMap}</p>}>
-        <ParcelEditor
-          ref={editorRef}
-          value={value}
-          onChange={onChange}
-          onSplit={onSplit}
-          label={TEXT.edit.editorLabel}
-          className="demo-editor"
-          {...(center === undefined ? {} : { center })}
-          {...(basemap === undefined ? {} : { basemap })}
-        />
-      </Suspense>
+      {/* The server may assign new parcel ids. Keep the submitted snapshot stable until it replies. */}
+      <div inert={saving} aria-busy={saving}>
+        <Suspense fallback={<p className="m-0">{TEXT.edit.loadingMap}</p>}>
+          <ParcelEditor
+            ref={editorRef}
+            value={value}
+            onChange={onChange}
+            onSplit={onSplit}
+            label={TEXT.edit.editorLabel}
+            className="demo-editor"
+            {...(center === undefined ? {} : { center })}
+            {...(basemap === undefined ? {} : { basemap })}
+          />
+        </Suspense>
+      </div>
 
+      <p className="m-0 text-sm text-slate-700">
+        {store.removal === 'forget' ? TEXT.list.remote : TEXT.list.local}
+      </p>
       <Review current={check} saved={savedCheck} dirty={dirty} />
 
       {blocker.status === 'blocked' && (

@@ -1,11 +1,10 @@
-// draft: needs Gemini pass
 // All user-facing text of the demo app. Keep it short, factual and plain.
 
 export const TEXT = {
   appName: 'Parcel editor demo',
   skipLink: 'Skip to main content',
   footer:
-    'Parcels are saved in this browser only (localStorage). The sample fields are traced roughly on an aerial photo; their names and crops are made up. Areas are planar areas in Belgian Lambert 2008 (EPSG:3812).',
+    'The sample fields are approximate. Names and crops are fictional. Areas are planar areas in Belgian Lambert 2008 (EPSG:3812).',
   loading: 'Loading saved parcel sets…',
   list: {
     title: 'Parcel sets',
@@ -27,6 +26,16 @@ export const TEXT = {
     createLabel: 'Name of the new set',
     createButton: 'Create set',
     createNameMissing: 'Enter a name for the new set.',
+    local: 'Sets and drafts are saved only in this browser.',
+    remote: 'Sets are saved on the server. Drafts and the list of sets stay in this browser.',
+    remoteEmpty: 'No server sets are listed in this browser yet.',
+    forget: {
+      deleteButton: 'Remove',
+      deleteConfirm: (name: string) =>
+        `Remove “${name}” from this list? The set will stay on the server.`,
+      deleteYes: 'Remove from list',
+      deleted: (name: string) => `Removed “${name}” from this list. The set remains on the server.`,
+    },
     deleteButton: 'Delete',
     deleteConfirm: (name: string) => `Delete “${name}”? This cannot be undone.`,
     deleteYes: 'Delete set',

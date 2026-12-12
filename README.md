@@ -1,113 +1,68 @@
-# parcel-editor
+# Parcel Editor
 
-![Split plan preview, apply, areas](docs/media/demo.gif)
+A farm adviser needs to split a field along a winding ditch. Before saving, they want to see the area on each side and check that the new boundary lines up with the field next door.
 
-A React editor for drawing, splitting and naming land parcels on a map. Areas are planar areas in Belgian Lambert 2008 (EPSG:3812) on a 1 mm grid. The editor never produces an invalid or overlapping parcel, and everything works without dragging and without a mouse.
+Parcel Editor lets them trace the field on an aerial photo, preview the split and name the new parcels. They can also enter coordinates with the keyboard. A single undo restores the original field.
 
-- Live demo: https://parcel-editor.kristofs.be (parcels are stored in the browser; no backend).
-- Full walkthrough: [docs/media/demo.mp4](docs/media/demo.mp4) (66 s, 5.6 MB, H.264, 1280×820).
-- Proof: [`docs/proof.md`](docs/proof.md) and the `proof-pack-vX.Y.Z.zip` asset on each [release](https://github.com/kristofsbe/parcel-editor/releases).
+**[Try the live editor](https://parcel-editor.kristofs.be)** · [Watch the 24-second walkthrough](docs/media/demo.mp4) · [See the split preview](docs/media/overview.png)
 
-Key numbers (release [v0.3.1](https://github.com/kristofsbe/parcel-editor/releases/tag/v0.3.1), see [`docs/proof.md`](docs/proof.md)):
+![A field traced on an aerial photo is split along a bent line. The two areas are 1.81 and 1.86 hectares.](docs/media/demo.gif)
 
-- 124 shared fixture cases (`fixtures 0.2.0`, polyline cut lines included); `parcel-geom` publishes `results.json` and `parcel-service` checks all 124 cases against JTS and PostGIS.
-- Mutation score on `parcel-geom`: 84.52% (floor 78%), 30 of 30 named critical mutants detected (29 killed, 1 timeout under the documented scoring rule; 1,666 killed, 103 timeout, 274 survived, 50 no coverage; 2,093 total).
-- Property tests: 1,000 runs per property on every pull request; 10,000 fixed seed + 10,000 random seed per release.
-- axe: 0 violations against the WCAG 2.0, 2.1 and 2.2 A and AA rules across all scanned states in the browser tests and UI proof scenarios (not run in the non-browser `smoke` scenario). This is an automatic check, not a conformance claim.
+The recording follows one 3.67 ha field in Haspengouw. The live demo starts with a different example so you can try editing adjoining fields.
 
-Added on `main` after `v0.3.1` (not in `proof-pack-v0.3.1.zip`):
+## Try a cut
 
-- Bombadil DOM campaign (report-only, `ubuntu-latest`): 1,211 actions in 180.8 s, 0 violations. Wired into `heavy.yml` and included in proof packs from the next release.
-- Optional REST `ParcelStore` adapter for `parcel-service` `contract-v0.4.1` (the live demo remains browser-only).
+1. Choose **Add the sample set**, then open **Sample farm**.
+2. Select **North field** and choose **Cut line**. Click just outside the field, add a bend inside and finish beyond the opposite edge.
+3. Check the two areas in the preview. Choose **Finish line**, then **Undo** to compare the result with the original.
 
-## 1. Recording
+The public demo saves your work in this browser. The sample boundaries are approximate. Aerial photography comes from [Digitaal Vlaanderen](apps/demo/src/map.ts).
 
-- Full walkthrough: [docs/media/demo.mp4](docs/media/demo.mp4) (66 s, 5.6 MB, H.264, 1280×820). Covers address search on Flemish aerial orthophoto tiles, click-only field tracing, a bent polyline cut with undo and redo, a multi-polyline split plan with rename and atomic undo, dividing off 2,500 m², keyboard-only coordinate editing and cutting with subtitles simulated from the accessibility tree (Guidepup virtual screen reader, not a real screen reader), and refusal of a self-crossing cut line with its reason.
+## How the editor keeps the map and the numbers together
 
-## 2. Architecture and claim
+![The map and coordinate table use one reducer and geometry library. The host app saves the result in browser storage or through an optional REST API.](docs/media/architecture.svg)
 
-```
-packages/parcel-geom    pure TypeScript, only proj4; EPSG:3812 integer millimetres
-                        validate() -> ValidPolygon, cut(), splitPlan(), divideByArea(), areaMm2(), snap(), overlaps()
-packages/parcel-editor  React 19 component: one reducer + undo stack
-                        map (MapLibre 6 + Terra Draw), corner table, split-plan panel, live region
-apps/demo               TanStack Start on Cloudflare Workers; parcel list -> draw -> split -> review -> save
-                        browser localStorage by default (optional REST adapter for parcel-service on main)
-```
+**One edit history.** A click on the MapLibre map and a coordinate typed into the table both send commands to the [React editor’s reducer](packages/parcel-editor/src/state/reduce.ts). A draft can contain an unfinished line. It only changes the parcel set when the cut is valid. If a line crosses itself, the editor explains the problem and keeps the draft open for correction.
 
-- The map, the tables and the buttons all send the same commands to one store, so the views cannot disagree.
-- Only `validate()` creates a `ValidPolygon`; the editor value never holds anything else.
-- A cut point on an edge shared with a neighbour is snapped once and inserted into both parcels in the same command, so shared edges stay exact.
-- Limits: areas are planar in Belgian Lambert 2008, exact on the 1 mm grid, not geodesic. One cut line gives exactly two pieces; a line that would give more is refused with a reason.
+**One shared boundary.** Rounding the same intersection separately for two fields can leave a gap between them. The [TypeScript geometry library](packages/parcel-geom/README.md) computes the intersection once, snaps it to a millimetre grid and inserts that point into every affected boundary. The split and the changes to neighbouring fields form one undo step.
 
-## 3. Invariants
+**Two ways to save.** The [demo app](apps/demo/README.md) stores a whole set locally. It can also connect to [Parcel Service](https://github.com/kristofsbe/parcel-service), which checks versions and commits each split in a database transaction. A save containing several edits may involve multiple requests. The public demo runs without that service.
 
-| Invariant                                                                 | Enforcement layer                                                            | File                                                                                 | Proof command                |
-| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------- |
-| The value never holds an invalid polygon                                  | Type (`ValidPolygon` brand) + ast-grep ban on casts                          | `packages/parcel-geom/src/validate.ts`, `lint/rules/002-no-cast-to-validpolygon.yml` | `vp run verify`              |
-| One cut gives exactly two pieces, otherwise a reason                      | Property test + fixtures                                                     | `packages/parcel-geom/test/cut.property.test.ts`                                     | `vp test --project 'unit:*'` |
-| Split plan pieces are disjoint, above minimum area, and sum to the parent | Property test + fixtures + JTS differential (`parcel-service`)               | `packages/parcel-geom/test/splitPlan.property.test.ts`                               | `vp test --project 'unit:*'` |
-| Divide by area hits the target within tolerance                           | Property test                                                                | `packages/parcel-geom/test/divide.property.test.ts`                                  | `vp test --project 'unit:*'` |
-| No overlaps; shared edges exact after a cut next to a neighbour           | 1 mm grid + topology rule, property test                                     | `packages/parcel-geom/test/topology.property.test.ts`                                | `vp test --project 'unit:*'` |
-| Undo is exact; no self-intersection after any command sequence            | Model-based test (`fc.commands`) on the reducer                              | `packages/parcel-editor/src/state/reduce.model.test.ts`                              | `vp test --project 'unit:*'` |
-| Everything works without dragging and without a mouse                     | Proof scenarios (drag counter, keyboard only, simulated screen reader) + axe | `proof/scenarios/`                                                                   | `vp run proof all --seed 1`  |
-| `parcel-geom` and editor state have no DOM, framework, clock or random IO | ast-grep rules with canaries                                                 | `lint/rules/001-*.yml`, `lint/rules/003-*.yml`, `lint/rules/004-*.yml`               | `vp run verify`              |
+The [React component](packages/parcel-editor/README.md) also works outside the demo. [Alert Fanout](https://github.com/kristofsbe/alert-fanout) uses it to draw the area for a public warning.
 
-## 4. Reproduce
+## Run locally
 
-Requires Node 26 and the Vite+ CLI (`vp`).
+Use Node.js 26 and [Vite+](https://viteplus.dev/). From the repository root, run the following and open the local address printed in the terminal.
 
 ```sh
 vp install
-vp run verify                  # format, lint, tsc -b, TS coverage, unit tests, ast-grep rules + canaries, gitleaks
-vp run test:browser            # component and demo tests in Chromium
-vp run proof all --seed 1      # recorded scenarios; writes proof/out/<sha>/<scenario>/<seed>/summary.json
-vp run demo:dev                # demo on http://localhost:5173
+vp run demo:dev
 ```
 
-Every `summary.json` ends with `"pass": true` when the scenario passed. Videos and Playwright traces are written next to it.
+The map needs WebGL2. Select **None** under **Map background** to work without aerial imagery. The [demo guide](apps/demo/README.md) covers address search, the optional REST connection and deployment.
 
-## 5. Numbers
+## How the behaviour is checked
 
-From the [v0.3.1](https://github.com/kristofsbe/parcel-editor/releases/tag/v0.3.1) release proof pack (`proof-pack-v0.3.1.zip`, 35.2 MB):
+| Question                           | Evidence                                                                                                                                                                                                    |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Does a cut preserve a shared edge? | [Neighbour cases](fixtures/neighbour-cut.json) include a boundary shared along only part of its length. [Property tests](packages/parcel-geom/test/topology.property.test.ts) exercise generated shapes.    |
+| Can an edit be undone exactly?     | [Command sequences](packages/parcel-editor/src/state/reduce.model.test.ts) check the reducer against a model. The [split walkthrough](proof/scenarios/split-plan.ts) checks undo and redo in Chromium.      |
+| Can someone work without dragging? | A [recorded keyboard workflow](proof/scenarios/no-drag-keyboard.ts) checks focus, announcements and the final parcels. Automated accessibility scans and a simulated screen reader cover the tested states. |
+| Does the server agree?             | The service compared 105 of 124 cases. Java matched the editor on all 105. [Test notes](docs/proof.md#cross-repo-differential-check) explain the 19 exclusions and one PostGIS discrepancy.                 |
 
-- **Unit tests:** 433 passed (`v0.3.1`); **Browser tests (Chromium):** 66 passed across 12 test files.
-- **Proof scenarios (`vp run proof all --seed 1`, `ubuntu-latest`):**
-  - `pointer`: 16 assertions, 6.2 s
-  - `split-plan`: 12 assertions, 7.9 s
-  - `divide`: 13 assertions, 5.5 s
-  - `no-drag-keyboard` (with Guidepup simulated transcript): 18 assertions, 13.3 s
-  - `demo-workflow`: 19 assertions, 11.6 s
-  - `smoke`: 4 assertions, 2 ms
-- **Release assets (`v0.3.1`):** `kristofsbe-parcel-editor-0.3.1.tgz` 76.6 kB (`76,645` bytes), `kristofsbe-parcel-geom-0.3.1.tgz` 35.8 kB (`35,835` bytes), `parcel-fixtures-0.2.0.tar.gz` 30.6 kB (`30,579` bytes), `results.json` 101.6 kB (`101,635` bytes), `proof-pack-v0.3.1.zip` 35.2 MB (`35,205,643` bytes).
+The [v0.3.1 release](https://github.com/kristofsbe/parcel-editor/releases/tag/v0.3.1) includes the packages, geometry results and [recordings and test reports](https://github.com/kristofsbe/parcel-editor/releases/download/v0.3.1/proof-pack-v0.3.1.zip). All 82 assertions across six scenarios passed. The optional REST adapter was added after that release.
 
-Added on `main` after `v0.3.1`:
+```sh
+vp exec playwright install --only-shell chromium
+vp run proof split-plan --seed 1    # one workflow with video and trace
+vp run test:browser                 # component and demo tests
+vp run verify                       # types, static checks and unit tests
+```
 
-- **Unit tests:** 446 passed across 40 test files (13 added with the optional `parcel-service` `contract-v0.4.1` REST adapter); **Browser tests (Chromium):** 66 passed across 12 test files.
-- **Bombadil campaign (report-only, `ubuntu-latest`):** 1,211 actions in 180.8 s, 0 violations (will be packed into `reports/bombadil/` from the next release).
+## Scope and design notes
 
-## 6. Tested matrix and known limits
+The editor works with single-ring polygons. It measures planar area in Belgian Lambert 2008 (EPSG:3812). The 1 mm grid sets the precision of the calculation. It cannot improve the accuracy of a boundary traced from a photo. A survey workflow would need authoritative parcel data. Browser testing so far covers Chromium. A wider rollout would also need checks in Firefox and Safari and manual testing with screen readers.
 
-- Browser: Chromium (Playwright 1.65.2) on macOS and on `ubuntu-latest` with software WebGL2.
-- Input: mouse clicks, touch taps, keyboard only. No drag is needed anywhere.
-- Screen reader: Guidepup's virtual screen reader, simulated from the accessibility tree.
-- Limits: not tested in Firefox or Safari; the map needs WebGL2; the library build expects a bundler that can load the MapLibre worker (tested with Vite).
-- What I'd add in production: a manual NVDA and VoiceOver pass, Firefox and Safari runs, import of official parcel data.
+AI coding agents helped implement and test the editor. One review found that a cut just beyond a partly shared edge could pull the two boundaries apart. The fix inserts the junction before cutting. The [geometry fixtures](fixtures/README.md) now cover that case.
 
-## 7. Mutation result and corrections ledger
-
-- StrykerJS on `parcel-geom` runs before each release: 84.52% on `v0.3.1` (floor 78%), 30 of 30 named critical mutants detected (29 killed, 1 timeout under the documented scoring rule; 1,666 killed, 103 timeout, 274 survived, 50 no coverage; 2,093 total). Details in [`docs/decisions.md`](docs/decisions.md) (ADR-007).
-- Corrections ledger: the 7 ast-grep rules in [`lint/rules/`](lint/rules/), each with rule tests and failing canaries in [`lint/canaries/`](lint/canaries/).
-
-## 8. Decisions and how this was built
-
-- Decisions and spikes: [`docs/decisions.md`](docs/decisions.md).
-- Built with AI coding agents under fixed gates: `vp run verify`, the proof scenarios, protected `main`, and a `gate-change` label for any change to the gates themselves.
-- Caught changes recorded in [`docs/decisions.md`](docs/decisions.md):
-  - **Conforming step gap (Spike 9):** a PR verification pass found that cutting an edge only partly shared with a neighbour, outside the shared part, missed inserting the junction vertex first, which let the snapped cut point pull the edge off the neighbour's boundary. The fixture `partly-shared-edge-cut-outside-shared-part` in `fixtures/neighbour-cut.json` now guards against that bug.
-  - **Surviving critical mutants (ADR-007):** 7 of the 30 named critical mutants survived the initial test suite (endpoint touches, bounding-box touches, reflex-corner collinear cuts, exact minimum area in a set, duplicate ids, exact snap tolerance) and were killed by `packages/parcel-geom/test/boundaries.test.ts`.
-  - **Gate gaps (ADR-002):** a foundation review caught that `gate-guard` protected rules but not the scripts and configs running them, that proof runs could pass on early exit, and that untracked `.ts` files could bypass `tsc -b`. Those checks are now enforced in CI.
-
-## License
-
-MIT
+[Design decisions](docs/decisions.md) · [Test results and methods](docs/proof.md) · [MIT licence](LICENSE)

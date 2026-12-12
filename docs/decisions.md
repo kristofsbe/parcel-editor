@@ -406,7 +406,7 @@ Date: 2026-12-11. Status: accepted.
 
 ### Context
 
-Kristof tried the live demo and expected a real map: find the farm by address, see the fields on an aerial photo and trace an actual field. The demo had a plain background, a made-up sample on an empty grid and a large gap above a 24rem map. Cutting along a ditch or a bent field edge needs more than a straight line.
+The first demo lacked the map context needed to find the farm by address, see the fields on an aerial photo and trace an actual field. The demo had a plain background, a made-up sample on an empty grid and a large gap above a 24rem map. Cutting along a ditch or a bent field edge needs more than a straight line.
 
 ### Decision
 
@@ -424,7 +424,7 @@ A (this change):
 
 B (next change): cut lines become polylines of 2 to 64 points, simple (no self-crossing), with a new refusal reason `cut-self-intersects`; split plans accept crossing polylines; divide keeps straight lines.
 
-C (later): the REST storage adapter waits for parcel-service contract v0.4.0.
+The REST storage adapter followed in ADR-013.
 
 Out of scope: importing parcels from government data.
 
@@ -511,12 +511,10 @@ Date: 2026-12-11. Status: accepted. Completes ADR-010 C.
 
 ### Consequences
 
-- The live Cloudflare demo stays browser-only and offline-capable with zero behaviour change.
+- The public demo saves sets locally. Aerial tiles and address search still require network access.
 - Dataset names are read-only in REST mode (`canRenameSet: false`) until `parcel-service` adds a dataset update endpoint, so the UI never pretends to save a rename that would revert on reload.
 - Non-split multi-parcel edits remain separate HTTP calls; partial failures refresh the cached snapshot and instruct the caller to reload.
 
-## Rejected agent changes
+### Saving while connected to a service
 
-Agent changes that a gate or review rejected, with the check that caught them.
-
-- None yet.
+The server can assign IDs to new parcels. A second save or another edit while the first request is pending could be overwritten by the response. The workspace holds the submitted edit still and ignores additional save clicks until it has the result. In REST mode, removing a set only removes it from the local list. The [page tests](../apps/demo/src/pages.browser.test.tsx) cover both behaviours.

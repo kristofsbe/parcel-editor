@@ -7,7 +7,6 @@ import { afterEach, describe, expect, test, vi } from 'vite-plus/test';
 import { userEvent } from 'vite-plus/test/browser/context';
 import { mount, type Mounted } from '../test/render.tsx';
 
-// draft: needs Gemini pass
 function ParcelNameField() {
   const [name, setName] = useState('');
   return (

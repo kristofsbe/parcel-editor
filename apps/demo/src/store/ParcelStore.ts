@@ -5,9 +5,9 @@
  * - `browserStore.ts`: localStorage, used by the live demo (no backend).
  * - `restStore.ts`: parcel-service's REST API (contract v0.4.1).
  *
- * A parcel set is saved as a whole: the value holds every parcel, split pieces
- * included (each piece keeps `parentId`), so a split plan is stored in one
- * atomic write. Saves are checked against the revision the page loaded
+ * The browser saves a whole set in one write. REST saves can span requests,
+ * with each split plan committed atomically on the server.
+ * Saves are checked against the revision the page loaded
  * (optimistic concurrency, like `If-Match` on the REST side). Every operation
  * returns a result object; adapters never throw for bad or missing data.
  */
@@ -82,6 +82,8 @@ export interface SaveInput {
 }
 
 export interface ParcelStore {
+  /** A remote dataset can only be removed from this browser's list. */
+  readonly removal?: 'delete' | 'forget';
   /** Whether `save()` persists changes to the set name. Default: true. */
   readonly canRenameSet?: boolean;
   list(): Promise<StoreResult<readonly ParcelSetSummary[]>>;
@@ -90,10 +92,10 @@ export interface ParcelStore {
     readonly name: string;
     readonly value: ParcelEditorValueInput;
   }): Promise<StoreResult<ParcelSet>>;
-  /** Replaces the whole set in one write, split pieces included. */
+  /** Saves the edited set, split pieces included. */
   save(input: SaveInput): Promise<StoreResult<ParcelSet>>;
   remove(id: string): Promise<StoreResult<null>>;
-  /** Deletes everything this store saved (recovery from corrupt data). */
+  /** Clears local data for this store (recovery from corrupt data). */
   reset(): Promise<StoreResult<null>>;
 }
 

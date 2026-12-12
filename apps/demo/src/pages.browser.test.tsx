@@ -123,6 +123,17 @@ describe('parcel set list', () => {
     expect(await violations()).toEqual([]);
   });
 
+  test('removing a server set explains that the dataset stays on the server', async () => {
+    await seedSample();
+    renderAt('/', {}, { ...browserStore(), removal: 'forget' });
+    await userEvent.click(page.getByRole('button', { name: 'Remove Sample farm' }));
+    await expect.element(page.getByText(/The set will stay on the server/)).toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: 'Remove from list' }));
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Removed “Sample farm” from this list. The set remains on the server.');
+  });
+
   test('reports corrupt storage and recovers after deleting it', async () => {
     localStorage.setItem(SETS_KEY, '{"format": broken');
     renderAt('/');
@@ -296,6 +307,28 @@ describe('edit page', () => {
       .element(page.getByText('There is no parcel set with this id in this browser.'))
       .toBeVisible();
     await expect.element(page.getByRole('link', { name: 'All parcel sets' })).toBeVisible();
+  });
+
+  test('a pending save cannot be submitted twice or overwritten by new edits', async () => {
+    const id = await seedSample();
+    const base = browserStore();
+    const pending = Promise.withResolvers<void>();
+    const save = vi.fn<DemoStore['save']>(async (input) => {
+      await pending.promise;
+      return base.save(input);
+    });
+    renderAt(`/edit/${id}`, {}, { ...base, save });
+    const name = page.getByRole('textbox', { name: 'Set name' });
+    await userEvent.fill(name, 'Farm 2026');
+    await userEvent.click(page.getByRole('button', { name: 'Save', exact: true }));
+    await expect.element(name).toHaveAttribute('readonly');
+    await userEvent.click(page.getByRole('button', { name: 'Saving…' }), { force: true });
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('[inert] .demo-editor')).not.toBeNull();
+    pending.resolve();
+    await expect.element(page.getByText('All changes saved.')).toBeVisible();
+    await expect.element(name).not.toHaveAttribute('readonly');
+    expect(document.querySelector('[inert] .demo-editor')).toBeNull();
   });
 
   test('makes the set name read-only with a note when the store cannot rename sets (REST mode)', async () => {

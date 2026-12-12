@@ -768,6 +768,7 @@ export function createRestStore(options: RestStoreOptions): RestParcelStore {
   }
 
   const store: RestParcelStore = {
+    removal: 'forget',
     canRenameSet: false,
 
     async getRules() {
