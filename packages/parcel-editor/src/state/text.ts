@@ -1,4 +1,3 @@
-// draft: needs Gemini pass
 /**
  * Every user-facing text of the editor state: default names, reason words and
  * the live-region announcements. Areas are always measured from the shape.

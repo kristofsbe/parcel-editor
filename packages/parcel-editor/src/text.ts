@@ -1,4 +1,3 @@
-// draft: needs Gemini pass
 /**
  * Labels, hints and messages of the editor's views. Announcements of command
  * results live in state/text.ts. Parts in `sr` are read by screen readers
@@ -68,7 +67,6 @@ export const UI = {
   colArea: 'Area (measured)',
   colDeclared: 'Declared area (m²)',
   colSelect: 'Select',
-  // draft: needs Gemini pass
   /** A parcel in accessible names; the position is added when another parcel has the same name. */
   parcelRef: (name: string, position: number | null): string =>
     position === null ? name : `${name} (parcel ${position})`,

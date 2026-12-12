@@ -14,6 +14,8 @@ type ListState =
 
 export function ParcelSetsPage() {
   const store = useParcelStore();
+  const remote = store?.removal === 'forget';
+  const actions = remote ? TEXT.list.forget : TEXT.list;
   const navigate = useNavigate();
   const [state, setState] = useState<ListState>({ kind: 'loading' });
   const [status, setStatus] = useState('');
@@ -60,7 +62,7 @@ export function ParcelSetsPage() {
       return;
     }
     setProblem('');
-    setStatus(TEXT.list.deleted(set.name));
+    setStatus(actions.deleted(set.name));
     await refresh();
   };
 
@@ -80,6 +82,9 @@ export function ParcelSetsPage() {
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold">{TEXT.list.title}</h1>
         <p className="m-0 max-w-prose">{TEXT.list.intro}</p>
+        {store !== null && (
+          <p className="m-0 max-w-prose">{remote ? TEXT.list.remote : TEXT.list.local}</p>
+        )}
       </div>
       <Status>{status}</Status>
       <Alert>{problem}</Alert>
@@ -94,7 +99,7 @@ export function ParcelSetsPage() {
         (state.sets.length === 0 ? (
           <section aria-labelledby="empty-title" className="flex flex-col gap-3">
             <h2 id="empty-title" className="text-lg font-semibold">
-              {TEXT.list.empty}
+              {remote ? TEXT.list.remoteEmpty : TEXT.list.empty}
             </h2>
             <p className="m-0">{TEXT.list.sampleOffer}</p>
             <div>
@@ -104,7 +109,7 @@ export function ParcelSetsPage() {
             </div>
           </section>
         ) : (
-          <SetTable sets={state.sets} onDelete={(set) => void remove(set)} />
+          <SetTable actions={actions} sets={state.sets} onDelete={(set) => void remove(set)} />
         ))}
       {state.kind === 'ready' && <CreateForm onCreate={create} />}
     </div>
@@ -112,9 +117,11 @@ export function ParcelSetsPage() {
 }
 
 function SetTable({
+  actions,
   sets,
   onDelete,
 }: {
+  readonly actions: typeof TEXT.list | typeof TEXT.list.forget;
   readonly sets: readonly ParcelSetSummary[];
   readonly onDelete: (set: ParcelSetSummary) => void;
 }) {
@@ -167,21 +174,21 @@ function SetTable({
                 {confirmId === set.id ? (
                   <div
                     role="group"
-                    aria-label={TEXT.list.deleteConfirm(set.name)}
+                    aria-label={actions.deleteConfirm(set.name)}
                     className="flex flex-wrap items-center gap-2"
                   >
-                    <span>{TEXT.list.deleteConfirm(set.name)}</span>
+                    <span>{actions.deleteConfirm(set.name)}</span>
                     <Button variant="danger" onClick={() => onDelete(set)}>
-                      {TEXT.list.deleteYes}
+                      {actions.deleteYes}
                     </Button>
                     <Button onClick={() => setConfirmId(null)}>{TEXT.list.deleteNo}</Button>
                   </div>
                 ) : (
                   <Button
-                    aria-label={`${TEXT.list.deleteButton} ${set.name}`}
+                    aria-label={`${actions.deleteButton} ${set.name}`}
                     onClick={() => setConfirmId(set.id)}
                   >
-                    {TEXT.list.deleteButton}
+                    {actions.deleteButton}
                   </Button>
                 )}
               </td>
